@@ -407,7 +407,7 @@ export default function Home() {
 
           <div className="h-px bg-gray-950/5 dark:bg-white/10" />
 
-          {/* Diagrammatic integration */}
+          {/* Diagramwise integration */}
           <section className="relative max-w-7xl mx-auto z-10 py-12 px-6 lg:px-8">
             <div className="reveal stagger-4 relative mx-auto flex w-full max-w-5xl flex-col justify-between gap-y-6 border-y border-gray-300 bg-[radial-gradient(35%_80%_at_25%_0%,rgba(0,0,0,0.05),transparent)] px-6 py-10 dark:border-gray-800 dark:bg-[radial-gradient(35%_80%_at_25%_0%,rgba(255,255,255,0.04),transparent)]">
               {[
@@ -431,7 +431,7 @@ export default function Home() {
               <div className="space-y-2">
                 <h3 className="text-center text-2xl font-black tracking-tight text-gray-900 dark:text-white sm:text-4xl">
                   Learn system design with{' '}
-                  <span className="text-orange-500 uppercase tracking-wide">Diagrammatic</span>.
+                  <span className="text-orange-500 uppercase tracking-wide">Diagramwise</span>.
                 </h3>
                 <p className="text-center text-base text-gray-500 dark:text-gray-400">
                   Interactive playground for system design, ER diagrams, and UML — featuring AWS,
@@ -442,7 +442,7 @@ export default function Home() {
 
               <div className="flex items-center justify-center gap-3">
                 <a
-                  href="https://diagrammatic.next-zen.dev/problems?utm_source=learn-algo&utm_medium=homepage&utm_campaign=inline-recommendation&utm_content=sales"
+                  href="https://diagramwise.com/problems/?utm_source=learn-algo&utm_medium=homepage&utm_campaign=inline-recommendation&utm_content=sales"
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex min-h-11 items-center justify-center rounded-xl border border-gray-300 bg-white/80 px-5 py-3 text-sm font-bold text-gray-800 shadow-[0_8px_20px_rgba(15,23,42,0.06)] transition-all hover:border-gray-400 hover:bg-white hover:text-gray-900 dark:border-gray-800 dark:bg-transparent dark:text-white dark:hover:border-gray-600 active:scale-[0.98]"
@@ -450,7 +450,7 @@ export default function Home() {
                   Explore Problems
                 </a>
                 <a
-                  href="https://diagrammatic.next-zen.dev/?utm_source=learn-algo&utm_medium=homepage&utm_campaign=inline-recommendation"
+                  href="https://diagramwise.com/?utm_source=learn-algo&utm_medium=homepage&utm_campaign=inline-recommendation"
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gray-900 px-5 py-3 text-sm font-bold text-white shadow-[0_10px_24px_rgba(15,23,42,0.14)] transition-all hover:bg-gray-800 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white active:scale-[0.98]"
@@ -458,12 +458,12 @@ export default function Home() {
                     if (globalThis.window !== undefined && (globalThis.window as any).gtag) {
                       ;(globalThis.window as any).gtag('event', 'click', {
                         event_category: 'Partner CTA',
-                        event_label: 'Diagrammatic - Try',
+                        event_label: 'Diagramwise - Try',
                       })
                     }
                   }}
                 >
-                  Open Diagrammatic
+                  Open Diagramwise
                   <svg
                     className="ml-1.5 h-4 w-4"
                     fill="none"
