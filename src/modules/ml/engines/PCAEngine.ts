@@ -356,8 +356,8 @@ export class PCAEngine {
           [c, d - lambda],
         ]
 
-        let v1 = 1,
-          v2 = 0
+        const v1 = 1
+        let v2 = 0
         if (Math.abs(matrix[0][0]) > 1e-10) {
           v2 = -matrix[0][1] / matrix[0][0]
         } else if (Math.abs(matrix[1][0]) > 1e-10) {

@@ -33,13 +33,9 @@ export interface AnomalyDetectionState {
   svmCenter?: DataPoint
   svmRadius?: number
   lofScores?: number[]
-  statisticalParams?: {
-    mean: DataPoint
-    std: DataPoint
-    q1: DataPoint
-    q3: DataPoint
-    iqr: DataPoint
-  }
+  statisticalParams?:
+    | { mean: DataPoint; std: DataPoint }
+    | { q1: DataPoint; q3: DataPoint; iqr: DataPoint }
 }
 
 export interface AnomalyDetectionConfig {
@@ -469,18 +465,20 @@ export class AnomalyDetectionEngine {
         y: Math.sqrt(variance.y / this.state.points.length),
       }
 
-      this.state.statisticalParams = { mean, std } as any
+      this.state.statisticalParams = { mean, std }
       this.state.currentStep++
       this.state.stepDescription = 'Computing statistical parameters'
     } else if (this.state.currentStep === 1) {
       // Calculate z-scores
+      const params = this.state.statisticalParams
+      if (!params || !('mean' in params)) throw new Error('Z-score parameters are not initialized.')
       this.state.points.forEach((point) => {
         const zX =
-          Math.abs(point.x - (this.state.statisticalParams?.mean.x || 0)) /
-          Math.max(this.state.statisticalParams?.std.x || 1, 0.001)
+          Math.abs(point.x - (params.mean.x || 0)) /
+          Math.max(params.std.x || 1, 0.001)
         const zY =
-          Math.abs(point.y - (this.state.statisticalParams?.mean.y || 0)) /
-          Math.max(this.state.statisticalParams?.std.y || 1, 0.001)
+          Math.abs(point.y - (params.mean.y || 0)) /
+          Math.max(params.std.y || 1, 0.001)
         point.anomalyScore = Math.max(zX, zY)
       })
       this.state.currentStep++
@@ -514,14 +512,14 @@ export class AnomalyDetectionEngine {
         y: q3.y - q1.y,
       }
 
-      this.state.statisticalParams = { q1, q3, iqr } as any
+      this.state.statisticalParams = { q1, q3, iqr }
       this.state.currentStep++
       this.state.stepDescription = 'Computing quartiles and IQR'
     } else if (this.state.currentStep === 1) {
       // Calculate IQR-based anomaly scores for all points
-      const q1 = this.state.statisticalParams?.q1!
-      const q3 = this.state.statisticalParams?.q3!
-      const iqr = this.state.statisticalParams?.iqr!
+      const params = this.state.statisticalParams
+      if (!params || !('q1' in params)) throw new Error('IQR parameters are not initialized.')
+      const { q1, q3, iqr } = params
 
       this.state.points.forEach((point) => {
         // Calculate bounds using 1.5 * IQR rule

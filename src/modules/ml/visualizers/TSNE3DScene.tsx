@@ -1,4 +1,3 @@
-﻿// @ts-nocheck
 'use client'
 
 import { useRef, useMemo, useState, useEffect } from 'react'
@@ -180,7 +179,14 @@ function TSNESpriteBillboard({
   readonly onClick?: () => void
 }) {
   const meshRef = useRef<THREE.Mesh>(null)
-  const [texture, setTexture] = useState<THREE.Texture | null>(null)
+  const [loadedTexture, setLoadedTexture] = useState<{
+    kind: 'movie' | 'country' | 'cloud'
+    metadata: TSNEPoint['metadata']
+    texture: THREE.Texture
+  } | null>(null)
+  const texture = loadedTexture?.kind === kind && loadedTexture.metadata === point.metadata
+    ? loadedTexture.texture
+    : null
   const [hovered, setHovered] = useState(false)
 
   useEffect(() => {
@@ -191,7 +197,7 @@ function TSNESpriteBillboard({
         const tmdbId = point.metadata?.tmdbId as number | undefined
         if (!tmdbId) return
         const tex = await loadPosterTexture(tmdbId)
-        if (alive && tex) setTexture(tex)
+        if (alive && tex) setLoadedTexture({ kind, metadata: point.metadata, texture: tex })
         return
       }
 
@@ -199,17 +205,16 @@ function TSNESpriteBillboard({
         const metadata = point.metadata as CloudMetadata | undefined
         if (!metadata) return
         const tex = await loadCloudSpriteTexture(metadata)
-        if (alive && tex) setTexture(tex)
+        if (alive && tex) setLoadedTexture({ kind, metadata: point.metadata, texture: tex })
         return
       }
 
       const metadata = point.metadata as CountryMetadata | undefined
       if (!metadata) return
       const tex = await loadCountrySpriteTexture(metadata)
-      if (alive && tex) setTexture(tex)
+      if (alive && tex) setLoadedTexture({ kind, metadata: point.metadata, texture: tex })
     }
 
-    setTexture(null)
     void loadTexture()
 
     return () => {
@@ -225,7 +230,7 @@ function TSNESpriteBillboard({
     meshRef.current.scale.lerp(new THREE.Vector3(target, target, target), 0.15)
   })
 
-  const geometryArgs = kind === 'movie' ? [0.8, 1.2] : kind === 'country' ? [1.1, 0.7] : [0.8, 0.8]
+  const geometryArgs: [number, number] = kind === 'movie' ? [0.8, 1.2] : kind === 'country' ? [1.1, 0.7] : [0.8, 0.8]
 
   return (
     <mesh

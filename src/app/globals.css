@@ -220,6 +220,17 @@
   }
 }
 
+@media (pointer: coarse) {
+  .nn-range.themed-range {
+    height: 2.75rem;
+    background-color: transparent;
+    background-image: linear-gradient(to bottom, transparent calc(50% - 4px), #e5e7eb calc(50% - 4px), #e5e7eb calc(50% + 4px), transparent calc(50% + 4px));
+  }
+  .dark .nn-range.themed-range {
+    background-image: linear-gradient(to bottom, transparent calc(50% - 4px), #374151 calc(50% - 4px), #374151 calc(50% + 4px), transparent calc(50% + 4px));
+  }
+}
+
 /* Theme toggle: ease the color swap instead of snapping it. Scoped to a
    short-lived class so it never fights gesture-driven or canvas-driven motion. */
 .theme-transition,

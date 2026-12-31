@@ -5,7 +5,13 @@ import type { DataPoint } from '../types'
  * TensorFlow Playground datasets, scaled to a [-6, 6] domain.
  */
 
-export type NeuralNetworkDatasetType = 'circle' | 'xor' | 'gaussian' | 'spiral'
+export type NeuralNetworkDatasetType =
+  | 'circle'
+  | 'xor'
+  | 'gaussian'
+  | 'spiral'
+  | 'plane'
+  | 'multi-gaussian'
 
 export interface GenerateDatasetOptions {
   numPoints?: number
@@ -42,7 +48,7 @@ export function generateCircleData(options: GenerateDatasetOptions = {}): DataPo
   const { numPoints = DEFAULT_NUM_POINTS, noise = DEFAULT_NOISE, seed = DEFAULT_SEED } = options
   const rng = createRng(seed)
   const points: DataPoint[] = []
-  const half = Math.floor(numPoints / 2)
+  const half = Math.ceil(numPoints / 2)
 
   for (let i = 0; i < half; i++) {
     // Inner disk -> class 1
@@ -66,7 +72,7 @@ export function generateCircleData(options: GenerateDatasetOptions = {}): DataPo
     })
   }
 
-  return points
+  return points.slice(0, numPoints)
 }
 
 export function generateXORData(options: GenerateDatasetOptions = {}): DataPoint[] {
@@ -94,7 +100,7 @@ export function generateGaussianData(options: GenerateDatasetOptions = {}): Data
   const { numPoints = DEFAULT_NUM_POINTS, noise = DEFAULT_NOISE, seed = DEFAULT_SEED } = options
   const rng = createRng(seed)
   const points: DataPoint[] = []
-  const half = Math.floor(numPoints / 2)
+  const half = Math.ceil(numPoints / 2)
   const stdDev = 0.5 + noise * 3
 
   for (let i = 0; i < half; i++) {
@@ -110,14 +116,14 @@ export function generateGaussianData(options: GenerateDatasetOptions = {}): Data
     })
   }
 
-  return points
+  return points.slice(0, numPoints)
 }
 
 export function generateSpiralData(options: GenerateDatasetOptions = {}): DataPoint[] {
   const { numPoints = DEFAULT_NUM_POINTS, noise = DEFAULT_NOISE, seed = DEFAULT_SEED } = options
   const rng = createRng(seed)
   const points: DataPoint[] = []
-  const half = Math.floor(numPoints / 2)
+  const half = Math.ceil(numPoints / 2)
   const jitterScale = noise * 1.5
 
   const spiralArm = (t: number, armOffset: number, label: number) => {
@@ -138,7 +144,25 @@ export function generateSpiralData(options: GenerateDatasetOptions = {}): DataPo
     spiralArm(t, Math.PI, 1)
   }
 
-  return points
+  return points.slice(0, numPoints)
+}
+
+export function generateRegressionData(
+  type: 'plane' | 'multi-gaussian',
+  options: GenerateDatasetOptions = {}
+): DataPoint[] {
+  const { numPoints = DEFAULT_NUM_POINTS, noise = DEFAULT_NOISE, seed = DEFAULT_SEED } = options
+  const rng = createRng(seed)
+  return Array.from({ length: numPoints }, () => {
+    const x = (rng() * 2 - 1) * DOMAIN
+    const y = (rng() * 2 - 1) * DOMAIN
+    const value =
+      type === 'plane'
+        ? (x + y) / (2 * DOMAIN)
+        : Math.exp(-((x - 2) ** 2 + (y - 2) ** 2) / 8) -
+          Math.exp(-((x + 2) ** 2 + (y + 2) ** 2) / 8)
+    return { x, y, label: Math.max(-1, Math.min(1, value + (rng() * 2 - 1) * noise)) }
+  })
 }
 
 export function generateNeuralNetworkDataset(
@@ -154,8 +178,11 @@ export function generateNeuralNetworkDataset(
       return generateGaussianData(options)
     case 'spiral':
       return generateSpiralData(options)
+    case 'plane':
+    case 'multi-gaussian':
+      return generateRegressionData(type, options)
     default:
-      return generateCircleData(options)
+      throw new Error(`Unknown neural network dataset: ${String(type)}`)
   }
 }
 

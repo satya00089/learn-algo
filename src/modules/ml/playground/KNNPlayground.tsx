@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FaRedo, FaRandom } from 'react-icons/fa'
 import { KNNEngine } from '../engines/KNNEngine'
 import { useKNNPlayground } from '../hooks/useKNNPlayground'
@@ -39,14 +39,6 @@ export function KNNPlayground() {
     testPoint,
     setTestPoint,
   } = useKNNPlayground()
-
-  const engineRef = useRef<KNNEngine | null>(null)
-  const [currentPoints, setCurrentPoints] = useState<KNNDataPoint[]>([])
-  const [classificationResult, setClassificationResult] = useState<{
-    predictedLabel: number
-    neighbors: { point: KNNDataPoint; distance: number }[]
-    distances: number[]
-  } | null>(null)
 
   // Dataset generators
   const generateDataset = useCallback((type: string, datasetSeed: number): KNNDataPoint[] => {
@@ -113,27 +105,21 @@ export function KNNPlayground() {
     return points
   }, [])
 
-  // Initialize with dataset
-  useEffect(() => {
-    const points = generateDataset(selectedDataset, seed)
-    setCurrentPoints(points)
-    setTestPoint(null)
-    setClassificationResult(null)
-
-    if (points.length > 0) {
-      engineRef.current = new KNNEngine({
-        points,
-        k,
-      })
-    }
-  }, [generateDataset, k, seed, selectedDataset, setTestPoint])
-
-  // Update engine when k changes
-  useEffect(() => {
-    if (engineRef.current) {
-      engineRef.current.updateConfig({ k })
-    }
-  }, [k])
+  const currentPoints = useMemo(
+    () => generateDataset(selectedDataset, seed),
+    [generateDataset, selectedDataset, seed]
+  )
+  const engine = useMemo(() => new KNNEngine({ points: currentPoints, k }), [currentPoints, k])
+  const datasetKey = `${selectedDataset}:${seed}:${k}`
+  const [previousDatasetKey, setPreviousDatasetKey] = useState(datasetKey)
+  if (previousDatasetKey !== datasetKey) {
+    setPreviousDatasetKey(datasetKey)
+    if (testPoint) setTestPoint(null)
+  }
+  const classificationResult = useMemo(
+    () => testPoint ? engine.classify(testPoint) : null,
+    [engine, testPoint]
+  )
 
   // Canvas configuration
   const canvasConfig = useMemo(
@@ -185,11 +171,6 @@ export function KNNPlayground() {
       const newTestPoint = { x: dataX, y: dataY }
       setTestPoint(newTestPoint)
 
-      // Classify the point
-      if (engineRef.current) {
-        const result = engineRef.current.classify(newTestPoint)
-        setClassificationResult(result)
-      }
     },
     [currentPoints, canvasConfig, setTestPoint]
   )
@@ -235,8 +216,8 @@ export function KNNPlayground() {
       const yMax = Math.max(...yValues) + 1
 
       // Draw decision boundary if enabled
-      if (showDecisionBoundary && engineRef.current) {
-        const boundaryPoints = engineRef.current.getDecisionBoundaryPoints(15)
+      if (showDecisionBoundary) {
+        const boundaryPoints = engine.getDecisionBoundaryPoints(15)
 
         boundaryPoints.forEach(({ point, label }) => {
           const { canvasX, canvasY } = toCanvasCoords(point.x, point.y)
@@ -312,6 +293,7 @@ export function KNNPlayground() {
       testPoint,
       classificationResult,
       showDecisionBoundary,
+      engine,
       canvasConfig,
       toCanvasCoords,
     ]
@@ -355,7 +337,6 @@ export function KNNPlayground() {
                     <button
                       onClick={() => {
                         setTestPoint(null)
-                        setClassificationResult(null)
                         redraw()
                       }}
                       className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors"

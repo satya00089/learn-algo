@@ -39,7 +39,7 @@ export function PlaygroundHeader({ title, onOpenTheory, children }: PlaygroundHe
 
   return (
     <div className="glass-surface mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200/70 bg-white/70 px-3 py-2 backdrop-blur-xl dark:border-gray-700/70 dark:bg-gray-900/70">
-      <div className="flex min-w-0 flex-1 items-center gap-1">
+      <div className="flex min-w-[min(100%,10rem)] flex-1 items-center gap-1">
         <Tooltip text={`Back to ${catalogLabel} catalog`}>
           <Link
             href={catalogHref}
@@ -51,7 +51,7 @@ export function PlaygroundHeader({ title, onOpenTheory, children }: PlaygroundHe
         </Tooltip>
         <div className="flex min-w-0 flex-wrap items-center">
           <Breadcrumbs />
-          <h1 className="truncate text-xl font-bold text-gray-800 dark:text-white sm:text-2xl">
+          <h1 className="min-w-0 truncate text-xl font-bold text-gray-800 dark:text-white sm:text-2xl">
             {title}
           </h1>
         </div>
@@ -61,6 +61,7 @@ export function PlaygroundHeader({ title, onOpenTheory, children }: PlaygroundHe
         {onOpenTheory && (
           <Button
             onClick={onOpenTheory}
+            aria-label="How It Works"
             variant="outline"
             size="sm"
             className="flex items-center gap-2"

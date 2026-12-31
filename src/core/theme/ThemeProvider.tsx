@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react'
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback, useSyncExternalStore } from 'react'
 
 type Theme = 'light' | 'dark'
 
@@ -12,25 +12,22 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('light')
-  const [mounted, setMounted] = useState(false)
+const subscribeToTheme = () => () => {}
+const getServerTheme = () => null
+function getBrowserTheme(): Theme {
+  const stored = localStorage.getItem('theme')
+  if (stored === 'light' || stored === 'dark') return stored
+  return globalThis.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
 
-  // Initialize theme from localStorage or system preference
-  useEffect(() => {
-    setMounted(true)
-    const stored = localStorage.getItem('theme') as Theme | null
-    if (stored) {
-      setTheme(stored)
-    } else {
-      const prefersDark = globalThis.matchMedia('(prefers-color-scheme: dark)').matches
-      setTheme(prefersDark ? 'dark' : 'light')
-    }
-  }, [])
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const initialTheme = useSyncExternalStore(subscribeToTheme, getBrowserTheme, getServerTheme)
+  const [selectedTheme, setSelectedTheme] = useState<Theme | null>(null)
+  const theme = selectedTheme ?? initialTheme ?? 'light'
 
   // Apply theme to document, easing the color swap instead of snapping it
   useEffect(() => {
-    if (!mounted) return
+    if (initialTheme === null) return
 
     const root = document.documentElement
     const prefersReducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -47,14 +44,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     const timeout = setTimeout(() => root.classList.remove('theme-transition'), 300)
     return () => clearTimeout(timeout)
-  }, [theme, mounted])
+  }, [theme, initialTheme])
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
-  }, [])
+    setSelectedTheme((prev) => ((prev ?? initialTheme ?? 'light') === 'light' ? 'dark' : 'light'))
+  }, [initialTheme])
 
   const setThemeCallback = useCallback((newTheme: Theme) => {
-    setTheme(newTheme)
+    setSelectedTheme(newTheme)
   }, [])
 
   const value = useMemo(

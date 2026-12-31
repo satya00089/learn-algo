@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client'
 
 import { useRef, useMemo, useEffect, useState } from 'react'
@@ -211,6 +210,10 @@ function Scene({
   >([])
   const [animationProgress, setAnimationProgress] = useState(1) // 0 = previous position, 1 = current position
   const animationSpeed = 0.05 // How fast the animation progresses per frame (increased for visibility)
+  const centroidPoints = useMemo(
+    () => state.centroids.map((c) => ({ x: c.x, y: c.y, z: c.z || 0, clusterId: c.clusterId })),
+    [state.centroids]
+  )
 
   // Auto-rotate the scene slowly (only if enabled)
   useFrame(() => {
@@ -231,21 +234,19 @@ function Scene({
     }
   })
 
-  const centroidPoints = useMemo(
-    () => state.centroids.map((c) => ({ x: c.x, y: c.y, z: c.z || 0, clusterId: c.clusterId })),
-    [state.centroids]
-  )
-
   // Start animation when centroids change
   useEffect(() => {
-    if (
-      previousCentroids.length > 0 &&
-      JSON.stringify(previousCentroids) !== JSON.stringify(centroidPoints)
-    ) {
-      setAnimationProgress(0)
-    } else if (previousCentroids.length === 0 && centroidPoints.length > 0) {
-      setPreviousCentroids(centroidPoints.map((c) => ({ ...c })))
-    }
+    const frame = requestAnimationFrame(() => {
+      if (
+        previousCentroids.length > 0 &&
+        JSON.stringify(previousCentroids) !== JSON.stringify(centroidPoints)
+      ) {
+        setAnimationProgress(0)
+      } else if (previousCentroids.length === 0 && centroidPoints.length > 0) {
+        setPreviousCentroids(centroidPoints.map((c) => ({ ...c })))
+      }
+    })
+    return () => cancelAnimationFrame(frame)
   }, [centroidPoints, previousCentroids])
 
   const clusteredPoints = useMemo(

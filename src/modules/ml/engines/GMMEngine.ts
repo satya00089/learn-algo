@@ -606,7 +606,7 @@ export class GMMEngine {
   /**
    * Get current state
    */
-  getState(): GMMState {
+  getState(): GMMState & { bic: number; aic: number } {
     return {
       components: this.state.components.map((c) => ({
         ...c,
@@ -623,6 +623,8 @@ export class GMMEngine {
       currentPointIndex: this.state.currentPointIndex,
       logLikelihood: this.state.logLikelihood,
       previousLogLikelihood: this.state.previousLogLikelihood,
+      bic: this.getBIC(),
+      aic: this.getAIC(),
       history: this.state.history.map((h) => ({
         ...h,
         components: h.components.map((c) => ({ ...c })),

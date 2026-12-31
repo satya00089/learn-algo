@@ -92,19 +92,16 @@ const CodeTabs = memo(function CodeTabs({
   onCopy,
 }: CodeTabsProps) {
   const { theme } = useTheme()
-  const [activeTab, setActiveTab] = useState<string>('')
-
-  // Initialize or realign active tab when codes change
-  useEffect(() => {
-    const keys = Object.keys(codes)
-    const firstKey = keys[0]
-    if (!firstKey) return
-    setActiveTab((prev) => (prev && codes[prev] ? prev : firstKey))
-  }, [codes])
-
-  // Memoize code keys and entries for performance
   const codeKeys = useMemo(() => Object.keys(codes), [codes])
   const codeEntries = useMemo(() => Object.entries(codes), [codes])
+  const [activeTab, setActiveTab] = useState<string>(() => codeKeys[0] ?? '')
+  const [previousCodes, setPreviousCodes] = useState(codes)
+  if (previousCodes !== codes) {
+    setPreviousCodes(codes)
+    if (codeKeys[0] && activeTab !== codeKeys[0] && !codes[activeTab]) {
+      setActiveTab(codeKeys[0])
+    }
+  }
 
   return (
     <Tabs

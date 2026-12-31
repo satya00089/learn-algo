@@ -14,7 +14,6 @@ interface UseCanvasOptions {
 export function useCanvas({ config, draw, animate = false }: UseCanvasOptions) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const frameCountRef = useRef(0)
-  const animationFrameIdRef = useRef<number | undefined>(undefined)
 
   const renderFrame = useCallback(() => {
     const canvas = canvasRef.current
@@ -33,13 +32,6 @@ export function useCanvas({ config, draw, animate = false }: UseCanvasOptions) {
     frameCountRef.current++
   }, [config, draw])
 
-  const animationLoop = useCallback(() => {
-    renderFrame()
-    if (animate) {
-      animationFrameIdRef.current = requestAnimationFrame(animationLoop)
-    }
-  }, [renderFrame, animate])
-
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -48,7 +40,12 @@ export function useCanvas({ config, draw, animate = false }: UseCanvasOptions) {
     canvas.width = config.width
     canvas.height = config.height
 
-    // Start rendering
+    let animationFrameId: number | undefined
+    function animationLoop() {
+      renderFrame()
+      animationFrameId = requestAnimationFrame(animationLoop)
+    }
+
     if (animate) {
       animationLoop()
     } else {
@@ -57,11 +54,11 @@ export function useCanvas({ config, draw, animate = false }: UseCanvasOptions) {
 
     // Cleanup
     return () => {
-      if (animationFrameIdRef.current) {
-        cancelAnimationFrame(animationFrameIdRef.current)
+      if (animationFrameId !== undefined) {
+        cancelAnimationFrame(animationFrameId)
       }
     }
-  }, [config, animate, animationLoop, renderFrame])
+  }, [config, animate, renderFrame])
 
   const redraw = useCallback(() => {
     frameCountRef.current = 0

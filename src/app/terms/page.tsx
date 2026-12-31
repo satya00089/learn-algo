@@ -9,11 +9,6 @@ export const metadata: Metadata = {
 }
 
 export default function TermsOfService() {
-  // Function to generate random value between 16 and 36
-  const getRandomSize = () => {
-    return Math.floor(Math.random() * (36 - 16 + 1)) + 16
-  }
-
   return (
     <main className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="relative">
@@ -33,10 +28,10 @@ export default function TermsOfService() {
                 45deg,
                 transparent,
                 transparent 10px,
-                var(--bg-pattern) ${getRandomSize()}px,
-                var(--bg-pattern) ${getRandomSize()}px
+                var(--bg-pattern) 24px,
+                var(--bg-pattern) 30px
               )`,
-              backgroundSize: `${getRandomSize()}px ${getRandomSize()}px`,
+              backgroundSize: '32px 32px',
             }}
           />
 

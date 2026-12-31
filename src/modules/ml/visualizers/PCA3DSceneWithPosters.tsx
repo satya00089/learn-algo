@@ -1,8 +1,7 @@
-// @ts-nocheck
 'use client'
 
 import { useRef, useMemo, useEffect, useState } from 'react'
-import { Canvas, useFrame, useLoader } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Grid, Text, Html } from '@react-three/drei'
 import * as THREE from 'three'
 import type { PCAState } from '../engines/PCAEngine'
@@ -22,13 +21,11 @@ interface PCA3DSceneProps {
 function MoviePosterSprite({
   position,
   posterUrl,
-  title,
   onHover,
   onClick,
 }: {
   position: [number, number, number]
   posterUrl: string
-  title: string
   onHover?: (hovered: boolean) => void
   onClick?: () => void
 }) {
@@ -164,7 +161,6 @@ function MoviePosterPoints({
             key={`poster-${metadata.tmdbId || index}`}
             position={[point.x, point.z || 0, -point.y]}
             posterUrl={metadata.posterUrl}
-            title={metadata.title}
             onHover={(hovered) => setHoveredIndex(hovered ? index : null)}
             onClick={() => metadata && onPosterClick?.(metadata)}
           />

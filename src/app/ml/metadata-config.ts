@@ -636,7 +636,7 @@ export const mlMetadata = {
     title:
       'Neural Network Playground - Multi-Layer Perceptron & Backpropagation | Interactive Visualization',
     description:
-      'Build and train a small neural network live in your browser. Configure hidden layers and neurons, pick an activation function (ReLU, tanh, sigmoid), and watch backpropagation reshape the decision boundary on circle, XOR, gaussian, and spiral datasets. Explore regularization, weight visualization, and how depth solves problems a single layer cannot.',
+      'Build and train a neural network live in your browser. Explore classification and regression datasets, input features, mini-batches, activation functions, regularization, weights, and train/test loss as the predictions change.',
     keywords: [
       'neural network playground',
       'neural network',
@@ -661,6 +661,9 @@ export const mlMetadata = {
       'feedforward neural network',
       'supervised learning',
       'classification algorithm',
+      'neural network regression',
+      'mini-batch gradient descent',
+      'feature engineering',
       'machine learning classification',
       'ML classification',
       'neural network tutorial',
@@ -671,7 +674,7 @@ export const mlMetadata = {
       'ML',
       'deep learning tutorial',
     ],
-    ogImage: '/og/og-ml-neural-network-playground.png',
+    ogImage: '/og/og-ml.png',
   },
 }
 

@@ -6,10 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "format": "prettier --write .",
     "type-check": "tsc --noEmit",
     "test:tour": "node src/components/tour/tour-state.test.ts",
+    "test:neural-network": "tsx src/modules/ml/tests/neuralNetworkTest.ts",
+    "test:neural-network-layout": "tsx src/modules/ml/tests/neuralNetworkLayoutTest.ts",
+    "test:neural-network-browser": "tsx src/modules/ml/tests/neuralNetworkBrowserTest.ts",
+    "test:neural-network-offline": "tsx src/modules/ml/tests/neuralNetworkServiceWorkerTest.ts",
+    "test:ml-engine-regressions": "tsx --test src/modules/ml/tests/mlEngineRegressionTest.ts",
     "generate:og": "tsx scripts/generate-og-images.ts"
   },
   "dependencies": {

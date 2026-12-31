@@ -1,142 +1,124 @@
-import { useState, useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   createBooleanCodec,
   createNumberCodec,
-  createNumberArrayCodec,
-  createStringCodec,
   useShareableQueryState,
   type QueryCodec,
 } from '@/core/share/query-state'
-import type { ActivationFunction, RegularizationType } from '../engines/NeuralNetworkEngine'
+import {
+  NEURAL_NETWORK_FEATURES,
+  type ActivationFunction,
+  type NeuralNetworkFeature,
+  type NeuralNetworkProblem,
+  type RegularizationType,
+} from '../engines/NeuralNetworkEngine'
 import type { NeuralNetworkDatasetType } from '../algorithms/neuralNetworkDatasets'
 
+export const LEARNING_RATE_PRESETS = [0.00001, 0.0001, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10]
+export const REG_RATE_PRESETS = [0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10]
+
+const DEFAULT_LAYERS = [4, 2]
+const DEFAULT_FEATURES: NeuralNetworkFeature[] = ['x', 'y']
+
+function numberPresetCodec(values: number[]): QueryCodec<number> {
+  return {
+    parse: (raw) => {
+      if (raw === null || raw.trim() === '') return undefined
+      const value = Number(raw)
+      return values.includes(value) ? value : undefined
+    },
+    serialize: String,
+  }
+}
+
+function choiceCodec<T extends string>(values: readonly T[]): QueryCodec<T> {
+  return {
+    parse: (raw) => values.find((value) => value === raw),
+    serialize: (value) => value,
+  }
+}
+
+const layersCodec: QueryCodec<number[]> = {
+  parse: (raw) => {
+    if (raw === null) return undefined
+    if (raw === '' || raw === 'none') return []
+    const values = raw.split('-').map(Number)
+    return values.length <= 6 && values.every((value) => Number.isInteger(value) && value >= 1 && value <= 8)
+      ? values
+      : undefined
+  },
+  serialize: (layers) => layers.length ? layers.join('-') : 'none',
+}
+
+const featuresCodec: QueryCodec<NeuralNetworkFeature[]> = {
+  parse: (raw) => {
+    if (!raw) return undefined
+    const values = raw.split(',')
+    if (values.some((value) => !NEURAL_NETWORK_FEATURES.some((feature) => feature.id === value))) {
+      return undefined
+    }
+    return NEURAL_NETWORK_FEATURES.filter((feature) => values.includes(feature.id)).map((feature) => feature.id)
+  },
+  serialize: (features) => features.join(','),
+}
+
 export function useNeuralNetworkPlayground() {
-  const [animationSpeed, setAnimationSpeed] = useState(500)
-  const [isDebugMode, setIsDebugMode] = useState(false)
+  const [problem, setProblem] = useState<NeuralNetworkProblem>('classification')
   const [dataset, setDataset] = useState<NeuralNetworkDatasetType>('circle')
   const [noise, setNoise] = useState(0.1)
-  const [learningRate, setLearningRate] = useState(0.1)
+  const [seed, setSeed] = useState(12345)
+  const [batchSize, setBatchSize] = useState(10)
+  const [learningRate, setLearningRate] = useState(0.03)
   const [activation, setActivation] = useState<ActivationFunction>('tanh')
   const [regularization, setRegularization] = useState<RegularizationType>('none')
   const [regularizationRate, setRegularizationRate] = useState(0)
-  const [hiddenLayers, setHiddenLayers] = useState<number[]>([4, 2])
+  const [hiddenLayers, setHiddenLayers] = useState<number[]>(DEFAULT_LAYERS)
+  const [features, setFeatures] = useState<NeuralNetworkFeature[]>(DEFAULT_FEATURES)
   const [testRatio, setTestRatio] = useState(0.5)
+  const [showTestData, setShowTestData] = useState(true)
+  const [discretize, setDiscretize] = useState(false)
 
-  useShareableQueryState(
-    useMemo(
-      () => [
-        {
-          key: 'speed',
-          value: animationSpeed,
-          defaultValue: 500,
-          setValue: setAnimationSpeed,
-          codec: createNumberCodec({ min: 50, max: 2000, step: 50 }),
-        },
-        {
-          key: 'debug',
-          value: isDebugMode,
-          defaultValue: false,
-          setValue: setIsDebugMode,
-          codec: createBooleanCodec(),
-        },
-        {
-          key: 'dataset',
-          value: dataset,
-          defaultValue: 'circle' as NeuralNetworkDatasetType,
-          setValue: setDataset,
-          codec: createStringCodec({
-            allowedValues: ['circle', 'xor', 'gaussian', 'spiral'],
-          }) as QueryCodec<NeuralNetworkDatasetType>,
-        },
-        {
-          key: 'noise',
-          value: noise,
-          defaultValue: 0.1,
-          setValue: setNoise,
-          codec: createNumberCodec({ min: 0, max: 0.5, step: 0.05 }),
-        },
-        {
-          key: 'lr',
-          value: learningRate,
-          defaultValue: 0.1,
-          setValue: setLearningRate,
-          codec: createNumberCodec({ min: 0.001, max: 1, step: 0.001 }),
-        },
-        {
-          key: 'activation',
-          value: activation,
-          defaultValue: 'tanh' as ActivationFunction,
-          setValue: setActivation,
-          codec: createStringCodec({
-            allowedValues: ['relu', 'tanh', 'sigmoid', 'linear'],
-          }) as QueryCodec<ActivationFunction>,
-        },
-        {
-          key: 'reg',
-          value: regularization,
-          defaultValue: 'none' as RegularizationType,
-          setValue: setRegularization,
-          codec: createStringCodec({
-            allowedValues: ['none', 'l1', 'l2'],
-          }) as QueryCodec<RegularizationType>,
-        },
-        {
-          key: 'regRate',
-          value: regularizationRate,
-          defaultValue: 0,
-          setValue: setRegularizationRate,
-          codec: createNumberCodec({ min: 0, max: 0.1, step: 0.001 }),
-        },
-        {
-          key: 'layers',
-          value: hiddenLayers,
-          defaultValue: [4, 2],
-          setValue: setHiddenLayers,
-          codec: createNumberArrayCodec({ min: 1, max: 8, maxLength: 6 }),
-        },
-        {
-          key: 'testRatio',
-          value: testRatio,
-          defaultValue: 0.5,
-          setValue: setTestRatio,
-          codec: createNumberCodec({ min: 0.1, max: 0.9, step: 0.1 }),
-        },
-      ],
-      [
-        animationSpeed,
-        isDebugMode,
-        dataset,
-        noise,
-        learningRate,
-        activation,
-        regularization,
-        regularizationRate,
-        hiddenLayers,
-        testRatio,
-      ]
-    )
+  const isReady = useShareableQueryState(
+    useMemo(() => [
+      {
+        key: 'problem', value: problem, defaultValue: 'classification',
+        setValue: setProblem,
+        codec: choiceCodec<NeuralNetworkProblem>(['classification', 'regression']),
+      },
+      {
+        key: 'dataset', value: dataset, defaultValue: 'circle',
+        setValue: setDataset,
+        codec: choiceCodec<NeuralNetworkDatasetType>(['circle', 'xor', 'gaussian', 'spiral', 'plane', 'multi-gaussian']),
+      },
+      { key: 'noise', value: noise, defaultValue: 0.1, setValue: setNoise, codec: createNumberCodec({ min: 0, max: 0.5, step: 0.05 }) },
+      { key: 'seed', value: seed, defaultValue: 12345, setValue: setSeed, codec: createNumberCodec({ min: 0, max: 4294967295, step: 1 }) },
+      { key: 'batch', value: batchSize, defaultValue: 10, setValue: setBatchSize, codec: createNumberCodec({ min: 1, max: 200, step: 1 }) },
+      { key: 'lr', value: learningRate, defaultValue: 0.03, setValue: setLearningRate, codec: numberPresetCodec(LEARNING_RATE_PRESETS) },
+      {
+        key: 'activation', value: activation, defaultValue: 'tanh',
+        setValue: setActivation,
+        codec: choiceCodec<ActivationFunction>(['relu', 'tanh', 'sigmoid', 'linear']),
+      },
+      {
+        key: 'reg', value: regularization, defaultValue: 'none',
+        setValue: setRegularization,
+        codec: choiceCodec<RegularizationType>(['none', 'l1', 'l2']),
+      },
+      { key: 'regRate', value: regularizationRate, defaultValue: 0, setValue: setRegularizationRate, codec: numberPresetCodec(REG_RATE_PRESETS) },
+      { key: 'layers', value: hiddenLayers, defaultValue: DEFAULT_LAYERS, setValue: setHiddenLayers, codec: layersCodec },
+      { key: 'features', value: features, defaultValue: DEFAULT_FEATURES, setValue: setFeatures, codec: featuresCodec },
+      { key: 'testRatio', value: testRatio, defaultValue: 0.5, setValue: setTestRatio, codec: createNumberCodec({ min: 0.1, max: 0.9, step: 0.1 }) },
+      { key: 'showTest', value: showTestData, defaultValue: true, setValue: setShowTestData, codec: createBooleanCodec() },
+      { key: 'discretize', value: discretize, defaultValue: false, setValue: setDiscretize, codec: createBooleanCodec() },
+    ], [problem, dataset, noise, seed, batchSize, learningRate, activation, regularization,
+      regularizationRate, hiddenLayers, features, testRatio, showTestData, discretize])
   )
 
   return {
-    animationSpeed,
-    setAnimationSpeed,
-    isDebugMode,
-    setIsDebugMode,
-    dataset,
-    setDataset,
-    noise,
-    setNoise,
-    learningRate,
-    setLearningRate,
-    activation,
-    setActivation,
-    regularization,
-    setRegularization,
-    regularizationRate,
-    setRegularizationRate,
-    hiddenLayers,
-    setHiddenLayers,
-    testRatio,
-    setTestRatio,
+    isReady, problem, setProblem, dataset, setDataset, noise, setNoise, seed, setSeed,
+    batchSize, setBatchSize, learningRate, setLearningRate, activation, setActivation,
+    regularization, setRegularization, regularizationRate, setRegularizationRate,
+    hiddenLayers, setHiddenLayers, features, setFeatures, testRatio, setTestRatio,
+    showTestData, setShowTestData, discretize, setDiscretize,
   }
 }

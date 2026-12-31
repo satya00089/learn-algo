@@ -209,7 +209,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
       changeFrequency: 'monthly' as const,
       description:
-        'Neural Network Playground - build and train a multi-layer perceptron live, exploring activation functions, regularization, and decision boundaries',
+        'Neural Network Playground - explore classification and regression, input features, mini-batches, regularization, and predictions',
     },
     {
       url: '/ml/minmax-scaler',

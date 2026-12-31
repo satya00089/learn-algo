@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/no-zero-fractions */
 import type { TSNEPoint } from '../engines/TSNEEngine'
 
 /**

@@ -10,6 +10,7 @@ import { useTheme } from '@/core/theme'
 import { PlaygroundHeader } from '@/components/PlaygroundHeader'
 import { RelatedAlgorithms } from '@/components/RelatedAlgorithms'
 import { TheoryModal } from '@/components/TheoryModal'
+import { gaussianRandom } from '../algorithms/gaussianRandom'
 import { DBSCANEngine } from '../engines/DBSCANEngine'
 import { useDBSCANPlayground } from '../hooks/useDBSCANPlayground'
 import { drawDBSCANClustering } from '../visualizers/dbscanVisualizer'
@@ -150,18 +151,10 @@ export function DBSCANPlayground() {
     setPoints(newPoints)
   }, [])
 
-  // Gaussian random number generator
-  function gaussianRandom(): number {
-    let u = 0,
-      v = 0
-    while (u === 0) u = Math.random()
-    while (v === 0) v = Math.random()
-    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v)
-  }
-
   // Initialize engine
   useEffect(() => {
     if (points.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Generate random sample data after hydration.
       generateData('moons')
       return
     }
@@ -226,6 +219,10 @@ export function DBSCANPlayground() {
         if (engineRef.current && !engineRef.current.getState().isComplete) {
           const newState = engineRef.current.step()
           setEngineState(newState)
+          if (newState.isComplete) {
+            setIsPlaying(false)
+            if (playIntervalRef.current) clearInterval(playIntervalRef.current)
+          }
         } else {
           setIsPlaying(false)
           if (playIntervalRef.current) {
@@ -273,16 +270,6 @@ export function DBSCANPlayground() {
       }
     }
   }, [])
-
-  // Stop playing when complete
-  useEffect(() => {
-    if (engineState?.isComplete && isPlaying) {
-      setIsPlaying(false)
-      if (playIntervalRef.current) {
-        clearInterval(playIntervalRef.current)
-      }
-    }
-  }, [engineState?.isComplete, isPlaying])
 
   return (
     <div className="h-screen overflow-hidden bg-gray-50 dark:bg-gray-900 p-4">
@@ -576,7 +563,7 @@ export function DBSCANPlayground() {
                 </div>
                 <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
                   <p className="text-xs text-gray-500 dark:text-gray-500 italic">
-                    💡 Tip: Toggle "Show ε-Neighborhoods" and "Show Connections" to better
+                    💡 Tip: Toggle &quot;Show ε-Neighborhoods&quot; and &quot;Show Connections&quot; to better
                     understand how clusters form based on density connectivity.
                   </p>
                 </div>

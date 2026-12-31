@@ -58,9 +58,10 @@ npm start
 - `npm run dev` - start the development server
 - `npm run build` - create a production build
 - `npm start` - run the production server
-- `npm run lint` - run Next.js linting
+- `npm run lint` - run ESLint across the project
 - `npm run format` - format the codebase with Prettier
 - `npm run type-check` - run the TypeScript compiler without emitting files
+- `npm run test:ml-engine-regressions` - run focused ML engine regression tests
 - `npm run generate:og` - generate Open Graph images
 
 ## Project Structure

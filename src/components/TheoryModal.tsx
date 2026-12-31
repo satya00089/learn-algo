@@ -49,6 +49,7 @@ export function TheoryModal({ isOpen, onClose, theoryFile, title }: TheoryModalP
   // Focus the panel on open, and trap Tab within it while open
   useEffect(() => {
     if (!isOpen) return
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     closeButtonRef.current?.focus()
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -69,11 +70,16 @@ export function TheoryModal({ isOpen, onClose, theoryFile, title }: TheoryModalP
       }
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      if (previousFocus?.isConnected) previousFocus.focus()
+    }
   }, [isOpen])
 
   useEffect(() => {
     if (isOpen && theoryFile) {
+      // Reset the visible request state before fetching the selected theory file.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoading(true)
       setError(null)
 
@@ -229,7 +235,7 @@ export function TheoryModal({ isOpen, onClose, theoryFile, title }: TheoryModalP
                         // Regular code block
                         if (className) {
                           return (
-                            <pre className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-4 overflow-x-auto my-4 shadow-sm">
+                            <pre tabIndex={0} className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-4 overflow-x-auto my-4 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
                               <code className={className} {...props}>
                                 {children}
                               </code>
