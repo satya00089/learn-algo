@@ -20,6 +20,7 @@ export type MLRoute =
   | 'pca'
   | 'tsne'
   | 'time-series-forecasting'
+  | 'autoencoder-playground'
   | 'lstm-playground'
   | 'neural-network-playground'
 
@@ -392,6 +393,23 @@ export const mlAlgorithmRelations: Record<MLRoute, RelatedAlgorithm[]> = {
       category: 'Optimization',
     },
   ],
+  'autoencoder-playground': [
+    {
+      name: 'Neural Network Playground',
+      route: 'neural-network-playground',
+      category: 'Neural Networks',
+    },
+    {
+      name: 'PCA',
+      route: 'pca',
+      category: 'Dimensionality Reduction',
+    },
+    {
+      name: 'Gradient Descent',
+      route: 'gradient-descent',
+      category: 'Optimization',
+    },
+  ],
   'lstm-playground': [
     {
       name: 'Neural Network Playground',
@@ -410,11 +428,6 @@ export const mlAlgorithmRelations: Record<MLRoute, RelatedAlgorithm[]> = {
     },
   ],
   'neural-network-playground': [
-    {
-      name: 'LSTM Playground',
-      route: 'lstm-playground',
-      category: 'Neural Networks',
-    },
     {
       name: 'Logistic Regression',
       route: 'logistic-regression',

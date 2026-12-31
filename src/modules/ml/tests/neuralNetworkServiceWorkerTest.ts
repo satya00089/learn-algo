@@ -60,6 +60,9 @@ async function main() {
   const lstmRoute = '/ml/lstm-playground'
   cached.set(`${origin}${lstmRoute}`, new Response('lstm playground'))
   assert.equal(await (await request(`${lstmRoute}?units=4`))?.text(), 'lstm playground', 'Shared LSTM links should use the cached playground')
+  const autoencoderRoute = '/ml/autoencoder-playground'
+  cached.set(`${origin}${autoencoderRoute}`, new Response('autoencoder playground'))
+  assert.equal(await (await request(`${autoencoderRoute}?code=2`))?.text(), 'autoencoder playground', 'Shared autoencoder links should use the cached playground')
   cached.set(`${origin}/other`, new Response('other page'))
   assert.equal(await (await request('/other?value=1'))?.text(), 'home', 'Unrelated query routes should not use the playground fallback')
   cached.delete(`${origin}${route}`)

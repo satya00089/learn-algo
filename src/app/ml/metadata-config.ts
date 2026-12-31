@@ -632,6 +632,19 @@ export const mlMetadata = {
     ],
     ogImage: '/og/og-ml.png',
   },
+  'autoencoder-playground': {
+    title: 'Autoencoder Playground - Interactive Image Reconstruction and Latent Space',
+    description:
+      'Train a denoising autoencoder in your browser. Compress noisy 8 by 8 patterns into a bottleneck, edit latent values, and compare reconstructions and held-out loss.',
+    keywords: [
+      'autoencoder playground', 'autoencoder visualization', 'denoising autoencoder',
+      'image reconstruction', 'latent space', 'bottleneck', 'encoder decoder',
+      'neural network compression', 'representation learning', 'unsupervised learning',
+      'mean squared error', 'interactive machine learning', 'deep learning tutorial',
+      'reconstruction loss', 'latent representation', 'neural network visualization',
+    ],
+    ogImage: '/og/og-ml.png',
+  },
   'lstm-playground': {
     title: 'LSTM Playground - Interactive Text Prediction and Memory Gates',
     description:

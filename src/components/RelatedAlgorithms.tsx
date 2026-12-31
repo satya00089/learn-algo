@@ -213,6 +213,11 @@ const mlAlgorithmInfo: Record<MLRoute, { title: string; description: string; cat
     description: 'Explore recurrent memory gates and next-token predictions',
     category: 'Neural Networks',
   },
+  'autoencoder-playground': {
+    title: 'Autoencoder Playground',
+    description: 'Compress noisy images into a bottleneck and reconstruct them',
+    category: 'Neural Networks',
+  },
 }
 
 export function RelatedAlgorithms({ route, type, compact = false }: RelatedAlgorithmsProps) {

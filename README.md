@@ -64,6 +64,8 @@ npm start
 - `npm run test:ml-engine-regressions` - run focused ML engine regression tests
 - `npm run test:text-sequence` - verify the LSTM and RNN text models
 - `npm run test:lstm-browser` - check the LSTM playground against a running server (`LSTM_TEST_URL`)
+- `npm run test:autoencoder` - verify the autoencoder model and image data
+- `npm run test:autoencoder-browser` - check the autoencoder playground against a running server (`AUTOENCODER_TEST_URL`)
 - `npm run generate:og` - generate Open Graph images
 
 ## Project Structure

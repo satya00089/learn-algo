@@ -205,6 +205,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
         'Logistic Regression - binary classification with sigmoid function visualizations',
     },
     {
+      url: '/ml/autoencoder-playground',
+      priority: 0.8,
+      changeFrequency: 'monthly' as const,
+      description:
+        'Autoencoder Playground - explore denoising, image reconstruction, and latent representations',
+    },
+    {
       url: '/ml/lstm-playground',
       priority: 0.8,
       changeFrequency: 'monthly' as const,

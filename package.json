@@ -17,6 +17,8 @@
     "test:ml-engine-regressions": "tsx --test src/modules/ml/tests/mlEngineRegressionTest.ts",
     "test:text-sequence": "tsx --test src/modules/ml/tests/textSequenceTest.ts",
     "test:lstm-browser": "tsx src/modules/ml/tests/lstmBrowserTest.ts",
+    "test:autoencoder": "tsx --test src/modules/ml/tests/autoencoderTest.ts",
+    "test:autoencoder-browser": "tsx src/modules/ml/tests/autoencoderBrowserTest.ts",
     "generate:og": "tsx scripts/generate-og-images.ts"
   },
   "dependencies": {

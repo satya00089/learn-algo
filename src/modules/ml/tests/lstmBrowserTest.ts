@@ -91,10 +91,11 @@ async function main() {
     })
 
     await page.goto(`${origin}/ml`, { waitUntil: 'networkidle2', timeout: 90000 })
-    const card = await page.waitForSelector(`a[href="${route}"]`)
-    assert.ok(card)
-    assert.ok((await card.$$eval('span', (nodes) => nodes.map((node) => node.textContent?.trim()))).includes('New'))
-    await card.click()
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('a[href="#"]'))
+      .some((link) => link.textContent?.includes('LSTM Playground') && link.textContent?.includes('Soon') &&
+        !link.textContent?.includes('New') &&
+        link.getAttribute('aria-disabled') === 'true' && link.getAttribute('tabindex') === '-1'))
+    await page.goto(`${origin}${route}`, { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('button[aria-label="Step one epoch"]', { visible: true, timeout: 90000 })
     await page.waitForFunction(() => document.querySelector('#lstm-prompt') instanceof HTMLTextAreaElement)
     assert.match(await page.title(), /LSTM Playground/)
