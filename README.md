@@ -62,6 +62,8 @@ npm start
 - `npm run format` - format the codebase with Prettier
 - `npm run type-check` - run the TypeScript compiler without emitting files
 - `npm run test:ml-engine-regressions` - run focused ML engine regression tests
+- `npm run test:text-sequence` - verify the LSTM and RNN text models
+- `npm run test:lstm-browser` - check the LSTM playground against a running server (`LSTM_TEST_URL`)
 - `npm run generate:og` - generate Open Graph images
 
 ## Project Structure

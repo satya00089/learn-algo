@@ -57,6 +57,9 @@ async function main() {
   assert.equal(await (await request(`${route}?dataset=xor`))?.text(), 'playground', 'Shared links should use the cached playground')
   cached.set(`${origin}${route}?dataset=xor`, new Response('exact configuration'))
   assert.equal(await (await request(`${route}?dataset=xor`))?.text(), 'exact configuration', 'Exact cached responses should take priority')
+  const lstmRoute = '/ml/lstm-playground'
+  cached.set(`${origin}${lstmRoute}`, new Response('lstm playground'))
+  assert.equal(await (await request(`${lstmRoute}?units=4`))?.text(), 'lstm playground', 'Shared LSTM links should use the cached playground')
   cached.set(`${origin}/other`, new Response('other page'))
   assert.equal(await (await request('/other?value=1'))?.text(), 'home', 'Unrelated query routes should not use the playground fallback')
   cached.delete(`${origin}${route}`)

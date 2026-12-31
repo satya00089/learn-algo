@@ -205,6 +205,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
         'Logistic Regression - binary classification with sigmoid function visualizations',
     },
     {
+      url: '/ml/lstm-playground',
+      priority: 0.8,
+      changeFrequency: 'monthly' as const,
+      description:
+        'LSTM Playground - explore text prediction, recurrent memory gates, and model training',
+    },
+    {
       url: '/ml/neural-network-playground',
       priority: 0.8,
       changeFrequency: 'monthly' as const,

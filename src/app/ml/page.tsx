@@ -300,6 +300,19 @@ export default function MLPage() {
       isNew: true,
       category: 'Neural Networks',
     },
+    {
+      title: 'LSTM Playground',
+      description: 'Explore how memory gates process words and predict the next token',
+      href: '/ml/lstm-playground',
+      icon: '/icons/ml/machine-learning.png',
+      iconType: 'image' as const,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      darkFilter: 'dark:invert',
+      difficulty: 'Advanced',
+      comingSoon: false,
+      isNew: true,
+      category: 'Neural Networks',
+    },
   ]
 
   return (

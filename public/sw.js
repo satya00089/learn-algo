@@ -84,8 +84,8 @@ self.addEventListener('fetch', (event) => {
           // If not in cache and offline, return offline page
           if (request.destination === 'document') {
             const url = new URL(request.url)
-            // This playground applies shared query settings on the client.
-            if (url.pathname === '/ml/neural-network-playground' && url.search) {
+            // These playgrounds apply shared query settings on the client.
+            if (url.search && ['/ml/neural-network-playground', '/ml/lstm-playground'].includes(url.pathname)) {
               return caches.match(url.pathname).then((page) => page || caches.match('/'))
             }
             return caches.match('/')

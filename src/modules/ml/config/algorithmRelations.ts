@@ -20,6 +20,7 @@ export type MLRoute =
   | 'pca'
   | 'tsne'
   | 'time-series-forecasting'
+  | 'lstm-playground'
   | 'neural-network-playground'
 
 export interface RelatedAlgorithm {
@@ -391,7 +392,29 @@ export const mlAlgorithmRelations: Record<MLRoute, RelatedAlgorithm[]> = {
       category: 'Optimization',
     },
   ],
+  'lstm-playground': [
+    {
+      name: 'Neural Network Playground',
+      route: 'neural-network-playground',
+      category: 'Neural Networks',
+    },
+    {
+      name: 'Gradient Descent',
+      route: 'gradient-descent',
+      category: 'Optimization',
+    },
+    {
+      name: 'Logistic Regression',
+      route: 'logistic-regression',
+      category: 'Classification',
+    },
+  ],
   'neural-network-playground': [
+    {
+      name: 'LSTM Playground',
+      route: 'lstm-playground',
+      category: 'Neural Networks',
+    },
     {
       name: 'Logistic Regression',
       route: 'logistic-regression',

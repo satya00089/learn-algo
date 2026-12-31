@@ -632,6 +632,19 @@ export const mlMetadata = {
     ],
     ogImage: '/og/og-ml.png',
   },
+  'lstm-playground': {
+    title: 'LSTM Playground - Interactive Text Prediction and Memory Gates',
+    description:
+      'Train a small LSTM in your browser and inspect forget, input, and output gates for each word. Explore next-token predictions, held-out loss, and an optional recurrent neural network comparison.',
+    keywords: [
+      'LSTM playground', 'long short-term memory', 'LSTM visualization', 'recurrent neural network',
+      'RNN comparison', 'text prediction', 'next word prediction', 'token prediction',
+      'LSTM gates', 'forget gate', 'input gate', 'output gate', 'cell state',
+      'hidden state', 'backpropagation through time', 'cross entropy',
+      'interactive machine learning', 'sequence learning', 'language model tutorial',
+    ],
+    ogImage: '/og/og-ml.png',
+  },
   'neural-network-playground': {
     title:
       'Neural Network Playground - Multi-Layer Perceptron & Backpropagation | Interactive Visualization',
