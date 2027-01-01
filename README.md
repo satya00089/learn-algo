@@ -66,6 +66,8 @@ npm start
 - `npm run test:lstm-browser` - check the LSTM playground against a running server (`LSTM_TEST_URL`)
 - `npm run test:autoencoder` - verify the autoencoder model and image data
 - `npm run test:autoencoder-browser` - check the autoencoder playground against a running server (`AUTOENCODER_TEST_URL`)
+- `npm run test:cnn` - verify convolution, pooling, gradients, and CNN training
+- `npm run test:cnn-browser` - check the CNN playground against a running server (`CNN_TEST_URL`)
 - `npm run generate:og` - generate Open Graph images
 
 ## Project Structure

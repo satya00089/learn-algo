@@ -8,7 +8,6 @@ import { TheoryModal } from '@/components/TheoryModal'
 import { ShareButton, Tooltip } from '@/core/controls'
 import {
   AUTOENCODER_PIXELS,
-  AUTOENCODER_SIDE,
   createAutoencoderDataset,
   type AutoencoderDataset,
   type AutoencoderSample,
@@ -20,6 +19,7 @@ import {
   type AutoencoderState,
 } from '../engines/AutoencoderEngine'
 import { AUTOENCODER_RATES, useAutoencoderPlayground } from '../hooks/useAutoencoderPlayground'
+import { ImagePixelGrid } from '../visualizers/ImagePixelGrid'
 import type { AutoencoderWorkerRequest, AutoencoderWorkerResponse } from '../workers/autoencoderWorker'
 
 const MAX_EPOCHS = 500
@@ -31,21 +31,6 @@ const iconButtonClass = 'inline-flex h-8 w-8 items-center justify-center rounded
 
 type Settings = ReturnType<typeof useAutoencoderPlayground>
 type Panel = 'data' | 'code' | 'output'
-
-function PixelGrid({ pixels, label, testId }: { pixels: number[]; label: string; testId: string }) {
-  const rows = Array.from({ length: AUTOENCODER_SIDE }, (_, row) =>
-    pixels.slice(row * AUTOENCODER_SIDE, (row + 1) * AUTOENCODER_SIDE).map((value) => value >= 0.5 ? '1' : '0').join(''))
-  return (
-    <div role="img" aria-label={`${label}, 8 by 8. Rows, with 1 for bright and 0 for dark: ${rows.join(', ')}.`}
-      data-testid={testId}
-      className="grid aspect-square w-full grid-cols-8 gap-px overflow-hidden rounded border border-gray-400 bg-gray-600 p-px dark:border-gray-500">
-      {pixels.map((value, index) => {
-        const shade = Math.round(value * 255)
-        return <span key={index} aria-hidden="true" style={{ backgroundColor: `rgb(${shade}, ${shade}, ${shade})` }} />
-      })}
-    </div>
-  )
-}
 
 function LatentPlot({ engine, dataset, selected, encoded, edited }: {
   engine: AutoencoderEngine
@@ -259,8 +244,8 @@ function Workspace({ settings, dataset, modelKey }: {
           <p className="text-xs text-gray-600 dark:text-gray-300">{sample.split === 'test' ? 'Held-out' : 'Training'} image &middot; {sample.family}</p>
           <p className="text-[11px] text-gray-500 dark:text-gray-400">{dataset.train.length} training / {dataset.test.length} held-out variants</p>
           <div className="grid grid-cols-2 gap-2">
-            <div><p className="mb-1 text-xs font-semibold">Clean target</p><PixelGrid pixels={sample.clean} label={`Clean ${sample.label}`} testId="autoencoder-clean" /></div>
-            <div><p className="mb-1 text-xs font-semibold">Noisy input</p><PixelGrid pixels={sample.input} label={`Noisy ${sample.label}`} testId="autoencoder-input" /></div>
+            <div><p className="mb-1 text-xs font-semibold">Clean target</p><ImagePixelGrid pixels={sample.clean} label={`Clean ${sample.label}`} testId="autoencoder-clean" /></div>
+            <div><p className="mb-1 text-xs font-semibold">Noisy input</p><ImagePixelGrid pixels={sample.input} label={`Noisy ${sample.label}`} testId="autoencoder-input" /></div>
           </div>
           <div className="border-t border-gray-200 pt-2 dark:border-gray-700">
             <label htmlFor="autoencoder-noise" className="flex justify-between gap-2 text-xs font-semibold"><span>Noise (pixel flips)</span><span>{settings.noisePercent}%</span></label>
@@ -341,7 +326,7 @@ function Workspace({ settings, dataset, modelKey }: {
             <h2 id="autoencoder-output-title" className="text-base font-bold">Reconstruction</h2>
             <span className="text-xs text-gray-500 dark:text-gray-400">{edited ? 'Edited code' : 'Encoded input'}</span>
           </div>
-          <div className="mx-auto w-full max-w-36"><PixelGrid pixels={reconstruction} label={`Reconstruction of ${sample.label}`} testId="autoencoder-reconstruction" /></div>
+          <div className="mx-auto w-full max-w-36"><ImagePixelGrid pixels={reconstruction} label={`Reconstruction of ${sample.label}`} testId="autoencoder-reconstruction" /></div>
           <div className="rounded bg-gray-50 p-2 text-xs dark:bg-gray-900">
             <span className="text-gray-500 dark:text-gray-400">Selected image MSE: </span>
             <strong data-testid="autoencoder-sample-loss">{reconstructionLoss.toFixed(4)}</strong>

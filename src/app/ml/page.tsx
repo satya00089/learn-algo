@@ -326,6 +326,19 @@ export default function MLPage() {
       isNew: false,
       category: 'Neural Networks',
     },
+    {
+      title: 'CNN Playground',
+      description: 'Explore convolution filters, feature maps, pooling, and image classification',
+      href: '/ml/cnn-playground',
+      icon: '/icons/ml/machine-learning.png',
+      iconType: 'image' as const,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      darkFilter: 'dark:invert',
+      difficulty: 'Advanced',
+      comingSoon: false,
+      isNew: true,
+      category: 'Neural Networks',
+    },
   ]
 
   return (

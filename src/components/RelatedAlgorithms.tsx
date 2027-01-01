@@ -218,6 +218,11 @@ const mlAlgorithmInfo: Record<MLRoute, { title: string; description: string; cat
     description: 'Compress noisy images into a bottleneck and reconstruct them',
     category: 'Neural Networks',
   },
+  'cnn-playground': {
+    title: 'CNN Playground',
+    description: 'Explore convolution filters, pooling, and image classification',
+    category: 'Neural Networks',
+  },
 }
 
 export function RelatedAlgorithms({ route, type, compact = false }: RelatedAlgorithmsProps) {

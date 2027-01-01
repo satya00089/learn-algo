@@ -122,6 +122,13 @@ async function main() {
     const config = createConfig()
     const engine = new AutoencoderEngine(config)
     const sample = config.test[0]
+    const imageSize = await page.$eval('[data-testid="autoencoder-clean"]', (element) => {
+      const image = element.getBoundingClientRect()
+      const pixel = element.querySelector('span')?.getBoundingClientRect()
+      return { width: image.width, height: image.height, pixelWidth: pixel?.width ?? 0, pixelHeight: pixel?.height ?? 0 }
+    })
+    assert.ok(imageSize.width > 0 && Math.abs(imageSize.width - imageSize.height) < 1)
+    assert.ok(imageSize.pixelWidth > 0 && imageSize.pixelHeight > 0, 'Image pixels must remain visible')
     await assertModelDisplay(page, engine, sample)
     await page.evaluate(() => {
       const step = document.querySelector<HTMLButtonElement>('button[aria-label="Step one epoch"]')

@@ -14,3 +14,4 @@ export { TimeSeriesForecastingPlayground } from './TimeSeriesForecastingPlaygrou
 export { NeuralNetworkPlayground } from './NeuralNetworkPlayground'
 export { LSTMPlayground } from './LSTMPlayground'
 export { AutoencoderPlayground } from './AutoencoderPlayground'
+export { CNNPlayground } from './CNNPlayground'

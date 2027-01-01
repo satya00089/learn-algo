@@ -632,6 +632,18 @@ export const mlMetadata = {
     ],
     ogImage: '/og/og-ml.png',
   },
+  'cnn-playground': {
+    title: 'CNN Playground - Interactive Convolution, Pooling and Image Classification',
+    description:
+      'Train a small convolutional neural network in your browser. Inspect 3 by 3 filters, receptive fields, ReLU feature maps, max pooling, class predictions, and held-out accuracy.',
+    keywords: [
+      'CNN playground', 'convolutional neural network', 'CNN visualization', 'convolution filters',
+      'image classification', 'feature maps', 'receptive field', 'max pooling', 'ReLU',
+      'convolution tutorial', 'cross-correlation', 'softmax classifier', 'cross entropy',
+      'backpropagation', 'interactive machine learning', 'deep learning tutorial',
+    ],
+    ogImage: '/og/og-ml.png',
+  },
   'autoencoder-playground': {
     title: 'Autoencoder Playground - Interactive Image Reconstruction and Latent Space',
     description:

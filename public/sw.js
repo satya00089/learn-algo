@@ -85,7 +85,7 @@ self.addEventListener('fetch', (event) => {
           if (request.destination === 'document') {
             const url = new URL(request.url)
             // These playgrounds apply shared query settings on the client.
-            if (url.search && ['/ml/neural-network-playground', '/ml/lstm-playground', '/ml/autoencoder-playground'].includes(url.pathname)) {
+            if (url.search && ['/ml/neural-network-playground', '/ml/lstm-playground', '/ml/autoencoder-playground', '/ml/cnn-playground'].includes(url.pathname)) {
               return caches.match(url.pathname).then((page) => page || caches.match('/'))
             }
             return caches.match('/')

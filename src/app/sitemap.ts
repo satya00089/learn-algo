@@ -205,6 +205,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
         'Logistic Regression - binary classification with sigmoid function visualizations',
     },
     {
+      url: '/ml/cnn-playground',
+      priority: 0.8,
+      changeFrequency: 'monthly' as const,
+      description:
+        'CNN Playground - explore convolution filters, pooling, and image classification',
+    },
+    {
       url: '/ml/autoencoder-playground',
       priority: 0.8,
       changeFrequency: 'monthly' as const,

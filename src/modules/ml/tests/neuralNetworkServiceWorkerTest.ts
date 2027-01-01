@@ -63,6 +63,9 @@ async function main() {
   const autoencoderRoute = '/ml/autoencoder-playground'
   cached.set(`${origin}${autoencoderRoute}`, new Response('autoencoder playground'))
   assert.equal(await (await request(`${autoencoderRoute}?code=2`))?.text(), 'autoencoder playground', 'Shared autoencoder links should use the cached playground')
+  const cnnRoute = '/ml/cnn-playground'
+  cached.set(`${origin}${cnnRoute}`, new Response('cnn playground'))
+  assert.equal(await (await request(`${cnnRoute}?filters=2`))?.text(), 'cnn playground', 'Shared CNN links should use the cached playground')
   cached.set(`${origin}/other`, new Response('other page'))
   assert.equal(await (await request('/other?value=1'))?.text(), 'home', 'Unrelated query routes should not use the playground fallback')
   cached.delete(`${origin}${route}`)

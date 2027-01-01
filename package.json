@@ -19,6 +19,8 @@
     "test:lstm-browser": "tsx src/modules/ml/tests/lstmBrowserTest.ts",
     "test:autoencoder": "tsx --test src/modules/ml/tests/autoencoderTest.ts",
     "test:autoencoder-browser": "tsx src/modules/ml/tests/autoencoderBrowserTest.ts",
+    "test:cnn": "tsx --test src/modules/ml/tests/cnnTest.ts",
+    "test:cnn-browser": "tsx src/modules/ml/tests/cnnBrowserTest.ts",
     "generate:og": "tsx scripts/generate-og-images.ts"
   },
   "dependencies": {
