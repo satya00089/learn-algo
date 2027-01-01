@@ -26,7 +26,7 @@ function measureLayout(page: Page) {
         scrollHeight: element.scrollHeight,
       }
     })
-    const canvas = document.querySelector<HTMLCanvasElement>('#nn-output-panel canvas[role="img"]')
+    const canvas = document.querySelector<HTMLCanvasElement>('#nn-output-panel canvas[data-testid="nn-output-map"]')
     if (!canvas) throw new Error('Missing output canvas')
     const rect = canvas.getBoundingClientRect()
     return {
@@ -303,7 +303,7 @@ async function main() {
       assert.equal(await page.$eval('[data-tour="playground-controls"] strong', (element) => element.textContent), '1', 'Playback should work on mobile')
       await page.locator('button[aria-label="Inspect hidden layer 1 neuron 2"]').click()
       await selectPanel(page, 'output')
-      assert.ok(await page.$('#nn-output-panel canvas[aria-label^="Selected neuron activation"]'), 'Selecting a neuron should update the output map')
+      assert.ok(await page.$('#nn-output-panel canvas[data-mode="neuron"]'), 'Selecting a neuron should update the output map')
     }
 
     assert.equal(await page.$eval('button[aria-label="Toggle related algorithms"]', (button) => {

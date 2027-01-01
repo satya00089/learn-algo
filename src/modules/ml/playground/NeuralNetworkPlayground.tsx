@@ -14,6 +14,7 @@ import {
   type ActivationFunction,
   type NeuralNetworkFeature,
   type NeuralNetworkProblem,
+  type NeuralNetworkStopReason,
   type NeuralNetworkState,
   type RegularizationType,
 } from '../engines/NeuralNetworkEngine'
@@ -49,21 +50,79 @@ type NeuronSelection = { layer: number; neuron: number }
 type ParameterSelection = { layer: number; neuron: number; input: number | null }
 type PointSelection = { split: 'train' | 'test'; index: number }
 
+/** Canvas color for a dataset point: a value, or orange for class 0 and blue for class 1. */
+function datasetPointColor(type: NeuralNetworkDatasetType, value: number): string {
+  if (isRegressionDataset(type)) return divergingColor(value, 1)
+  return value === 1 ? '#0877bd' : '#f59322'
+}
+
+function pointFill(problem: NeuralNetworkProblem, label: number): string {
+  if (problem === 'classification') return label === 1 ? '#0877bd' : '#f59322'
+  return divergingColor(label, 1)
+}
+
+function pointStroke(selected: boolean, split: 'train' | 'test'): string {
+  if (selected) return '#facc15'
+  return split === 'test' ? '#111827' : '#ffffff'
+}
+
+function pointLineWidth(selected: boolean, split: 'train' | 'test'): number {
+  if (selected) return 3
+  return split === 'test' ? 1.5 : 1
+}
+
+function layerTitle(col: number, layerCount: number): string {
+  if (col === 0) return 'Inputs'
+  return col === layerCount - 1 ? 'Prediction' : `Hidden ${col}`
+}
+
+function inspectLabel(col: number, lastColumn: number, neuron: number): string {
+  const unit = col === lastColumn ? 'output' : `hidden layer ${col}`
+  return `Inspect ${unit} neuron ${neuron + 1}`
+}
+
+function stopMessageFor(reason: NeuralNetworkStopReason | undefined): string | null {
+  if (reason === 'limit') return `Stopped at the ${MAX_EPOCHS}-epoch limit.`
+  if (reason === 'converged') return 'Stopped: the loss change is below the threshold.'
+  return null
+}
+
+function trainingStatusLabel(busy: boolean, stopReason: NeuralNetworkStopReason | undefined, epoch: number | undefined): string {
+  if (busy) return 'Training'
+  if (stopReason) return 'Stopped'
+  return epoch ? 'Paused' : 'Untrained'
+}
+
+const NN_PANEL_LABELS: Record<'data' | 'network' | 'output', string> = { data: 'Data', network: 'Network', output: 'Output' }
+
+function mapNote(showNeuronMap: boolean, problem: NeuralNetworkProblem) {
+  if (showNeuronMap) {
+    return <p className="text-xs text-gray-600 dark:text-gray-300">Selected neuron activation, scaled to its own range. Point colors show their targets.</p>
+  }
+  if (problem === 'classification') {
+    return (
+      <p className="text-xs text-gray-600 dark:text-gray-300"><span className="text-orange-500">●</span> Class 0 (circle) &nbsp; <span className="text-blue-600 dark:text-blue-400">■</span> Class 1 (square). Background shows predicted probability.</p>
+    )
+  }
+  return <p className="text-xs text-gray-600 dark:text-gray-300">Orange is negative and blue is positive. Background shows the predicted value; points show targets.</p>
+}
+
 function isRegressionDataset(dataset: NeuralNetworkDatasetType) {
   return REGRESSION_DATASETS.includes(dataset)
 }
 
 function outputColor(value: number, problem: NeuralNetworkProblem, discretize: boolean) {
   const signed = problem === 'classification' ? value * 2 - 1 : value
-  return divergingColor(discretize && problem === 'classification' ? (signed >= 0 ? 1 : -1) : signed, 1)
+  const discreteValue = signed >= 0 ? 1 : -1
+  return divergingColor(discretize && problem === 'classification' ? discreteValue : signed, 1)
 }
 
-function DatasetThumb({ type, active, disabled, onClick }: {
+function DatasetThumb({ type, active, disabled, onClick }: Readonly<{
   type: NeuralNetworkDatasetType
   active: boolean
   disabled: boolean
   onClick: () => void
-}) {
+}>) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current
@@ -74,7 +133,7 @@ function DatasetThumb({ type, active, disabled, onClick }: {
     const points = generateNeuralNetworkDataset(type, { numPoints: 80, noise: 0.05, seed: 99 })
     for (const point of points) {
       const value = point.label ?? 0
-      ctx.fillStyle = isRegressionDataset(type) ? divergingColor(value, 1) : value === 1 ? '#0877bd' : '#f59322'
+      ctx.fillStyle = datasetPointColor(type, value)
       ctx.beginPath()
       ctx.arc(((point.x + DOMAIN) / (2 * DOMAIN)) * canvas.width, ((DOMAIN - point.y) / (2 * DOMAIN)) * canvas.height, 1.8, 0, Math.PI * 2)
       ctx.fill()
@@ -92,13 +151,14 @@ function DatasetThumb({ type, active, disabled, onClick }: {
         active ? 'bg-blue-50 text-blue-700 ring-2 ring-blue-500 dark:bg-blue-950 dark:text-blue-200' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'
       }`}
     >
-      <canvas ref={ref} width={60} height={60} aria-hidden="true" className="mx-auto aspect-square w-full max-w-12 rounded border border-gray-200" />
+      <canvas ref={ref} width={60} height={60} role="presentation" className="mx-auto aspect-square w-full max-w-12 rounded border border-gray-200" />
       <span className="mt-1 block truncate">{DATASET_LABELS[type]}</span>
     </button>
   )
 }
 
-function NeuronTile({ grid, size = 32 }: { grid?: NeuronTileGrid; size?: number }) {
+function NeuronTile({ grid, size = 32 }: Readonly<{ grid?: NeuronTileGrid; size?: number 
+}>) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current
@@ -111,10 +171,10 @@ function NeuronTile({ grid, size = 32 }: { grid?: NeuronTileGrid; size?: number 
       ctx.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5)
     }))
   }, [grid])
-  return <canvas ref={ref} width={size} height={size} aria-hidden="true" className="block rounded-sm" style={{ width: size, height: size }} />
+  return <canvas ref={ref} width={size} height={size} role="presentation" className="block rounded-sm" style={{ width: size, height: size }} />
 }
 
-function NetworkDiagram({ layers, tiles, features, selected, parameter, onSelectNeuron, onSelectWeight }: {
+function NetworkDiagram({ layers, tiles, features, selected, parameter, onSelectNeuron, onSelectWeight }: Readonly<{
   layers: NeuralNetworkState['layers']
   tiles: NeuronTileGrid[][]
   features: NeuralNetworkFeature[]
@@ -122,7 +182,7 @@ function NetworkDiagram({ layers, tiles, features, selected, parameter, onSelect
   parameter: ParameterSelection
   onSelectNeuron: (selection: NeuronSelection) => void
   onSelectWeight: (selection: ParameterSelection) => void
-}) {
+}>) {
   const width = Math.max(620, (layers.length - 1) * 150 + 145)
   const height = Math.max(190, (Math.max(...layers.map((layer) => layer.neuronCount)) - 1) * 40 + 70)
   const positions = layers.map((layer, col) =>
@@ -134,7 +194,7 @@ function NetworkDiagram({ layers, tiles, features, selected, parameter, onSelect
   const maxWeight = Math.max(1e-6, ...layers.flatMap((layer) => layer.weights.flat().map(Math.abs)))
 
   return (
-    <div role="region" aria-label="Network diagram, scroll horizontally for more layers" tabIndex={0}
+    <section aria-label="Network diagram, scroll horizontally for more layers"
       className={`overflow-x-auto rounded-md border border-gray-200 bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-900/50 ${scrollbarClass}`} data-tour="playground-visualization">
       <div className="relative mx-auto" style={{ width, minHeight: height, height: 'clamp(190px, calc(45dvh - 155px), 260px)' }}>
         <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-label="Network connections">
@@ -172,7 +232,7 @@ function NetworkDiagram({ layers, tiles, features, selected, parameter, onSelect
           <div key={col}>
             <span className="absolute -translate-x-1/2 whitespace-nowrap text-xs font-semibold text-gray-600 dark:text-gray-300"
               style={{ left: positions[col][0].x, top: 10 }}>
-              {col === 0 ? 'Inputs' : col === layers.length - 1 ? 'Prediction' : `Hidden ${col}`}
+              {layerTitle(col, layers.length)}
             </span>
             {positions[col].map((position, neuron) => {
               const active = selected.layer === col && selected.neuron === neuron
@@ -187,7 +247,7 @@ function NetworkDiagram({ layers, tiles, features, selected, parameter, onSelect
                       <span className="block rounded border border-gray-400">{node}</span>
                     </>
                   ) : (
-                    <button type="button" aria-label={`Inspect ${col === layers.length - 1 ? 'output' : `hidden layer ${col}`} neuron ${neuron + 1}`}
+                    <button type="button" aria-label={inspectLabel(col, layers.length - 1, neuron)}
                       aria-pressed={active} onClick={() => onSelectNeuron({ layer: col, neuron })}
                       className={`block rounded border-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${active ? 'border-blue-500 ring-2 ring-blue-300' : 'border-gray-400 dark:border-gray-500'}`}>
                       {node}
@@ -199,11 +259,12 @@ function NetworkDiagram({ layers, tiles, features, selected, parameter, onSelect
           </div>
         ))}
       </div>
-    </div>
+    </section>
   )
 }
 
-function LossChart({ state }: { state: NeuralNetworkState }) {
+function LossChart({ state }: Readonly<{ state: NeuralNetworkState 
+}>) {
   const count = state.lossHistory.length
   const sampleCount = Math.min(count, 160)
   const indices = Array.from({ length: sampleCount }, (_, index) =>
@@ -235,12 +296,12 @@ function LossChart({ state }: { state: NeuralNetworkState }) {
   )
 }
 
-function ParameterEditor({ value, label, disabled, onSave }: {
+function ParameterEditor({ value, label, disabled, onSave }: Readonly<{
   value: number
   label: string
   disabled: boolean
   onSave: (value: number) => void
-}) {
+}>) {
   const [draft, setDraft] = useState(String(value))
   const [error, setError] = useState('')
   const [previousValue, setPreviousValue] = useState(value)
@@ -259,8 +320,8 @@ function ParameterEditor({ value, label, disabled, onSave }: {
     try {
       onSave(number)
       setError('')
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not update the parameter.')
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : 'Could not update the parameter.')
     }
   }
   return (
@@ -277,7 +338,7 @@ function ParameterEditor({ value, label, disabled, onSave }: {
   )
 }
 
-function NeuronInspector({ state, tiles, selection, parameter, features, pointActivations, disabled, onSelectParameter, onSave }: {
+function NeuronInspector({ state, tiles, selection, parameter, features, pointActivations, disabled, onSelectParameter, onSave }: Readonly<{
   state: NeuralNetworkState
   tiles: NeuronTileGrid[][]
   selection: NeuronSelection
@@ -287,7 +348,7 @@ function NeuronInspector({ state, tiles, selection, parameter, features, pointAc
   disabled: boolean
   onSelectParameter: (parameter: ParameterSelection) => void
   onSave: (value: number) => void
-}) {
+}>) {
   const layer = state.layers[selection.layer]
   const weights = layer.weights[selection.neuron]
   const isOutput = selection.layer === state.layers.length - 1
@@ -325,7 +386,7 @@ function NeuronInspector({ state, tiles, selection, parameter, features, pointAc
   )
 }
 
-function OutputPlot({ engine, state, problem, trainPoints, testPoints, showTestData, discretize, selectedPoint, selectedNeuron, showNeuronMap, onSelectPoint }: {
+function OutputPlot({ engine, state, problem, trainPoints, testPoints, showTestData, discretize, selectedPoint, selectedNeuron, showNeuronMap, onSelectPoint }: Readonly<{
   engine: NeuralNetworkEngine
   state: NeuralNetworkState
   problem: NeuralNetworkProblem
@@ -337,7 +398,7 @@ function OutputPlot({ engine, state, problem, trainPoints, testPoints, showTestD
   selectedNeuron: NeuronSelection
   showNeuronMap: boolean
   onSelectPoint: (selection: PointSelection | null) => void
-}) {
+}>) {
   const coords = (point: DataPoint) => ({
     x: (point.x + DOMAIN) / (2 * DOMAIN) * OUTPUT_SIZE,
     y: (DOMAIN - point.y) / (2 * DOMAIN) * OUTPUT_SIZE,
@@ -368,9 +429,10 @@ function OutputPlot({ engine, state, problem, trainPoints, testPoints, showTestD
     const drawPoints = (points: DataPoint[], split: 'train' | 'test') => points.forEach((point, index) => {
       const { x, y } = coords(point)
       const label = point.label ?? 0
-      ctx.fillStyle = problem === 'classification' ? (label === 1 ? '#0877bd' : '#f59322') : divergingColor(label, 1)
-      ctx.strokeStyle = selectedPoint?.split === split && selectedPoint.index === index ? '#facc15' : split === 'test' ? '#111827' : '#ffffff'
-      ctx.lineWidth = selectedPoint?.split === split && selectedPoint.index === index ? 3 : split === 'test' ? 1.5 : 1
+      const selected = selectedPoint?.split === split && selectedPoint.index === index
+      ctx.fillStyle = pointFill(problem, label)
+      ctx.strokeStyle = pointStroke(selected, split)
+      ctx.lineWidth = pointLineWidth(selected, split)
       ctx.beginPath()
       if (problem === 'classification' && label === 1) ctx.rect(x - 3, y - 3, 6, 6)
       else ctx.arc(x, y, 3.2, 0, Math.PI * 2)
@@ -400,7 +462,7 @@ function OutputPlot({ engine, state, problem, trainPoints, testPoints, showTestD
   return (
     <div className="mx-auto aspect-square w-full max-w-[clamp(180px,calc(62.5dvh-330px),320px)] overflow-hidden rounded-md border border-gray-300 dark:border-gray-600 md:max-w-[clamp(180px,calc(105dvh-590px),360px)]">
       <canvas ref={canvasRef} width={OUTPUT_SIZE} height={OUTPUT_SIZE} onClick={selectPoint}
-        role="img" aria-label={`${showNeuronMap ? 'Selected neuron activation' : 'Prediction'} map with training and test data. Use the data point selector below to inspect points with a keyboard.`}
+        aria-hidden="true" data-testid="nn-output-map" data-mode={showNeuronMap ? 'neuron' : 'prediction'}
         className="block h-full w-full cursor-crosshair" />
     </div>
   )
@@ -420,13 +482,13 @@ export function NeuralNetworkPlayground() {
   return <NeuralNetworkWorkspace modelKey={modelKey} settings={settings} datasets={datasets} activeDataset={activeDataset} data={data} />
 }
 
-function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, data }: {
+function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, data }: Readonly<{
   modelKey: string
   settings: ReturnType<typeof useNeuralNetworkPlayground>
   datasets: NeuralNetworkDatasetType[]
   activeDataset: NeuralNetworkDatasetType
   data: { train: DataPoint[]; test: DataPoint[] }
-}) {
+}>) {
   const {
     problem, setProblem, setDataset, noise, setNoise, seed, setSeed,
     batchSize, setBatchSize, learningRate, setLearningRate, activation, setActivation,
@@ -547,8 +609,8 @@ function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, d
       }
       const message: NeuralNetworkWorkerRequest = { type: 'start', mode, snapshot: current.createSnapshot() }
       worker.postMessage(message)
-    } catch (caught) {
-      setWorkerError(caught instanceof Error ? caught.message : 'Could not start training.')
+    } catch (error_) {
+      setWorkerError(error_ instanceof Error ? error_.message : 'Could not start training.')
       stopWorker()
     }
   }
@@ -599,8 +661,7 @@ function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, d
   const parameter = selectedParameter.layer === selection.layer && selectedParameter.neuron === selection.neuron &&
     (selectedParameter.input === null || (engineState && selectedParameter.input < engineState.layers[selection.layer].weights[selection.neuron].length))
     ? selectedParameter : { ...selection, input: null }
-  const stopMessage = engineState?.stopReason === 'limit' ? `Stopped at the ${MAX_EPOCHS}-epoch limit.` :
-    engineState?.stopReason === 'converged' ? 'Stopped: the loss change is below the threshold.' : null
+  const stopMessage = stopMessageFor(engineState?.stopReason)
 
   return (
     <div className="h-screen h-[100dvh] overflow-hidden bg-gray-50 p-4 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
@@ -627,38 +688,38 @@ function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, d
           </div>
           <div className="min-w-16 text-sm"><span className="block text-xs text-gray-500 dark:text-gray-400">Epoch</span><strong>{engineState?.epoch ?? 0}</strong></div>
           </div>
-          <div role="region" aria-label="Training settings, scroll horizontally for more" tabIndex={0}
+          <section aria-label="Training settings, scroll horizontally for more"
             className={`flex min-w-0 items-end gap-2 overflow-x-auto pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${scrollbarClass}`}>
-          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Learning rate
+          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Learning rate{' '}
             <select aria-label="Learning rate" value={learningRate} onChange={(event) => handleLearningRate(Number(event.target.value))} disabled={isFastForwarding} className={selectClass}>
               {LEARNING_RATE_PRESETS.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
-          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Activation
+          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Activation{' '}
             <select aria-label="Activation" value={activation} disabled={busy} onChange={(event) => setActivation(event.target.value as ActivationFunction)} className={selectClass}>
               <option value="tanh">Tanh</option><option value="relu">ReLU</option><option value="sigmoid">Sigmoid</option><option value="linear">Linear</option>
             </select>
           </label>
-          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Regularization
+          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Regularization{' '}
             <select aria-label="Regularization" value={regularization} disabled={busy} onChange={(event) => setRegularization(event.target.value as RegularizationType)} className={selectClass}>
               <option value="none">None</option><option value="l1">L1</option><option value="l2">L2</option>
             </select>
           </label>
-          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Regularization rate
+          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Regularization rate{' '}
             <select aria-label="Regularization rate" value={regularizationRate} disabled={busy || regularization === 'none'} onChange={(event) => setRegularizationRate(Number(event.target.value))} className={selectClass}>
               {REG_RATE_PRESETS.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
-          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Problem
+          <label className="flex shrink-0 flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">Problem{' '}
             <select aria-label="Problem type" value={problem} disabled={busy} onChange={(event) => selectProblem(event.target.value as NeuralNetworkProblem)} className={selectClass}>
               <option value="classification">Classification</option><option value="regression">Regression</option>
             </select>
           </label>
-          </div>
+          </section>
         </div>
-        {isFastForwarding && <p role="status" className="mt-1 text-xs text-blue-600 dark:text-blue-300">Running to stopping point… Pause cancels this run.</p>}
+        {isFastForwarding && <output className="mt-1 block text-xs text-blue-600 dark:text-blue-300">Running to stopping point… Pause cancels this run.</output>}
         {(workerError || engineState?.error) && <p role="alert" className="mt-2 rounded bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{workerError ?? engineState?.error}</p>}
-        {stopMessage && <p role="status" className="mt-2 text-xs text-gray-600 dark:text-gray-300">{stopMessage}</p>}
+        {stopMessage && <output className="mt-2 block text-xs text-gray-600 dark:text-gray-300">{stopMessage}</output>}
       </div>
 
       <nav aria-label="Playground sections" className="mb-2 flex shrink-0 gap-1 xl:hidden">
@@ -666,12 +727,12 @@ function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, d
           <button key={panel} type="button" aria-controls={`nn-${panel}-panel`} aria-pressed={activePanel === panel}
             onClick={() => setActivePanel(panel)}
             className={`flex-1 rounded px-2 py-1.5 text-sm font-semibold ${activePanel === panel ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200'}`}>
-            {panel === 'data' ? 'Data' : panel === 'network' ? 'Network' : 'Output'}
+            {NN_PANEL_LABELS[panel]}
           </button>
         ))}
       </nav>
       <main className="mb-8 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 overflow-hidden xl:mb-0 xl:grid-cols-[minmax(210px,238px)_minmax(0,1fr)_minmax(270px,312px)] min-[1400px]:grid-cols-[minmax(210px,250px)_minmax(0,1fr)_minmax(300px,380px)]">
-        <section id="nn-data-panel" tabIndex={0} className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${activePanel === 'data' ? 'block' : 'hidden'} xl:block`} aria-labelledby="nn-data-title" data-tour="playground-parameters">
+        <section id="nn-data-panel" className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${activePanel === 'data' ? 'block' : 'hidden'} xl:block`} aria-labelledby="nn-data-title" data-tour="playground-parameters">
           <h2 id="nn-data-title" className="text-base font-bold">Data &amp; features</h2>
           <div>
             <p className="mb-1 text-xs font-semibold text-gray-600 dark:text-gray-300">Dataset</p>
@@ -714,7 +775,7 @@ function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, d
           </fieldset>
         </section>
 
-        <section id="nn-network-panel" tabIndex={0} className={`${cardClass} ${scrollbarClass} min-h-0 min-w-0 space-y-1.5 overflow-y-auto p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${activePanel === 'network' ? 'block' : 'hidden'} xl:block`} aria-labelledby="nn-network-title">
+        <section id="nn-network-panel" className={`${cardClass} ${scrollbarClass} min-h-0 min-w-0 space-y-1.5 overflow-y-auto p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${activePanel === 'network' ? 'block' : 'hidden'} xl:block`} aria-labelledby="nn-network-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-2"><h2 id="nn-network-title" className="text-base font-bold">Network</h2><p className="text-xs text-gray-500 dark:text-gray-400">Inputs → learned patterns → prediction</p></div>
             <div className="flex items-center gap-1 text-xs">
@@ -744,13 +805,13 @@ function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, d
           </div>}
         </section>
 
-        <section id="nn-output-panel" tabIndex={0} className={`${cardClass} ${scrollbarClass} min-h-0 min-w-0 space-y-1 overflow-y-auto p-3 pt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-12 ${activePanel === 'output' ? 'block' : 'hidden'} xl:block`} aria-labelledby="nn-output-title">
+        <section id="nn-output-panel" className={`${cardClass} ${scrollbarClass} min-h-0 min-w-0 space-y-1 overflow-y-auto p-3 pt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-12 ${activePanel === 'output' ? 'block' : 'hidden'} xl:block`} aria-labelledby="nn-output-title">
           <div className="flex items-center justify-between gap-2"><h2 id="nn-output-title" className="text-base font-bold">Output</h2>
             <div className="flex items-center gap-2">
             {problem === 'classification' && engineState?.testAccuracy !== null && engineState?.testAccuracy !== undefined &&
               <span className="text-xs text-gray-500 dark:text-gray-400">Test accuracy: {(engineState.testAccuracy * 100).toFixed(1)}%</span>}
             <span className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-200">
-              {busy ? 'Training' : engineState?.stopReason ? 'Stopped' : engineState?.epoch ? 'Paused' : 'Untrained'}
+              {trainingStatusLabel(busy, engineState?.stopReason, engineState?.epoch)}
             </span>
             </div>
           </div>
@@ -768,9 +829,7 @@ function NeuralNetworkWorkspace({ modelKey, settings, datasets, activeDataset, d
             showTestData={showTestData} discretize={discretize} selectedPoint={selectedPoint} selectedNeuron={selection}
             showNeuronMap={showNeuronMap} onSelectPoint={setSelectedPoint} />}
           <p className="text-center text-xs text-gray-500 dark:text-gray-400">x₁ → · x₂ ↑ · range −6 to 6</p>
-          {showNeuronMap ? <p className="text-xs text-gray-600 dark:text-gray-300">Selected neuron activation, scaled to its own range. Point colors show their targets.</p> : problem === 'classification' ? (
-            <p className="text-xs text-gray-600 dark:text-gray-300"><span className="text-orange-500">●</span> Class 0 (circle) &nbsp; <span className="text-blue-600 dark:text-blue-400">■</span> Class 1 (square). Background shows predicted probability.</p>
-          ) : <p className="text-xs text-gray-600 dark:text-gray-300">Orange is negative and blue is positive. Background shows the predicted value; points show targets.</p>}
+          {mapNote(showNeuronMap, problem)}
           <div className="flex flex-wrap gap-3 text-xs">
             <label className="flex min-h-5 items-center gap-1.5 [@media(pointer:coarse)]:min-h-11"><input type="checkbox" checked={showTestData} onChange={(event) => {
               setShowTestData(event.target.checked)

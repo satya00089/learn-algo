@@ -107,7 +107,7 @@ async function assertHeatmap(
   const expected = [Number(match[1]), Number(match[2]), Number(match[3])]
   await page.waitForFunction(
     ({ pixelX, pixelY, rgb }) => {
-      const canvas = document.querySelector<HTMLCanvasElement>('canvas[aria-label^="Prediction map"]')
+      const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-mode="prediction"]')
       const values = canvas?.getContext('2d')?.getImageData(pixelX, pixelY, 1, 1).data
       return !!values && rgb.every((value, index) => Math.abs(values[index] - value) <= 2)
     },
@@ -218,7 +218,7 @@ async function main() {
     await page.locator('::-p-aria(Discretize output)').click()
     await assertHeatmap(page, engine, generated, true)
     await page.locator('button[aria-label="Inspect hidden layer 1 neuron 1"]').click()
-    assert.ok(await page.$('canvas[aria-label^="Selected neuron activation"]'), 'Selecting a neuron should show its activation map')
+    assert.ok(await page.$('canvas[data-mode="neuron"]'), 'Selecting a neuron should show its activation map')
     const discretizeDisabled = await page.evaluate(() => {
       const inputs = document.querySelectorAll<HTMLInputElement>('#nn-output-panel input[type="checkbox"]')
       return inputs[1]?.disabled
