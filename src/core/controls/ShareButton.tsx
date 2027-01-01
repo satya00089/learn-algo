@@ -17,36 +17,45 @@ export function ShareButton({
   variant = 'outline',
   title = 'Copy share link',
 }: ShareButtonProps) {
-  const [copied, setCopied] = useState(false)
+  const [status, setStatus] = useState<'copied' | 'error' | null>(null)
 
   useEffect(() => {
-    if (!copied) return
+    if (!status) return
 
-    const timer = setTimeout(() => setCopied(false), 1800)
+    const timer = setTimeout(() => setStatus(null), status === 'copied' ? 1800 : 5000)
     return () => clearTimeout(timer)
-  }, [copied])
+  }, [status])
 
   const handleClick = async () => {
     if (typeof window === 'undefined') return
 
+    setStatus(null)
     try {
       await navigator.clipboard.writeText(window.location.href)
-      setCopied(true)
+      setStatus('copied')
     } catch (error) {
       console.error('Failed to copy share link:', error)
+      setStatus('error')
     }
   }
 
   return (
-    <Button
-      onClick={handleClick}
-      variant={variant}
-      size={size}
-      className={className}
-      title={copied ? 'Link copied!' : title}
-      aria-label={title}
-    >
-      {copied ? <FaCheck size={12} /> : <FaShareAlt size={12} />}
-    </Button>
+    <div className="relative inline-flex">
+      <Button
+        onClick={handleClick}
+        variant={variant}
+        size={size}
+        className={className}
+        title={status === 'copied' ? 'Link copied!' : title}
+        aria-label={title}
+      >
+        {status === 'copied' ? <FaCheck size={12} /> : <FaShareAlt size={12} />}
+      </Button>
+      {status === 'error' && (
+        <p role="alert" className="fixed inset-x-4 bottom-4 z-[60] rounded border border-red-300 bg-white p-2 text-xs text-red-700 shadow-lg dark:border-red-700 dark:bg-gray-800 dark:text-red-200 sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-56">
+          Could not copy the link. Copy it from the address bar instead.
+        </p>
+      )}
+    </div>
   )
 }

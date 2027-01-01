@@ -4,14 +4,14 @@
 
 A neural network (here, a **multi-layer perceptron**, or MLP) is a supervised learning model made of stacked layers of simple units ("neurons"). Each neuron computes a weighted sum of its inputs, adds a bias, and passes the result through a non-linear **activation function**.
 
-Stacking layers lets the network learn decision boundaries that a single linear model — like logistic regression — cannot represent, such as the XOR pattern or a spiral.
+Stacking layers lets the network learn decision boundaries that a single linear model — like logistic regression — cannot represent, such as the XOR pattern or a spiral. Switch to regression to predict a continuous value instead of a class.
 
 ## Core Intuition
 
 Think of each hidden layer as re-shaping the data so the next layer's job gets easier:
 
 ```text
-input (x, y) -> hidden layer(s) -> output neuron -> probability
+input features -> hidden layer(s) -> output neuron -> prediction
 ```
 
 Without a non-linear activation function between layers, stacking layers would collapse into a single linear transformation — no more expressive than logistic regression. The activation function is what gives depth its power.
@@ -19,9 +19,9 @@ Without a non-linear activation function between layers, stacking layers would c
 ## How It Works
 
 1. **Forward pass** — compute each neuron's weighted sum and activation, layer by layer, until reaching the output neuron.
-2. The output neuron uses a **sigmoid** activation, so its value is a probability in `[0, 1]`, just like logistic regression.
+2. For classification, the output neuron uses **sigmoid** to produce a probability in `[0, 1]`. For regression, it uses a **linear** output to predict a continuous value.
 3. **Backpropagation** — compare the prediction to the true label, then propagate the error backward through the network, layer by layer, computing how much each weight contributed to the error.
-4. **Gradient descent** — nudge every weight and bias slightly in the direction that reduces the error, repeat.
+4. **Mini-batch gradient descent** — average the gradients over a batch of training examples and update the weights. One epoch processes the whole training set, including a final smaller batch when necessary.
 
 ## Key Formula or Rule
 
@@ -31,9 +31,9 @@ $$
 z^{(l)} = W^{(l)} a^{(l-1)} + b^{(l)}, \qquad a^{(l)} = g\left(z^{(l)}\right)
 $$
 
-where $g$ is the layer's activation function (ReLU, tanh, sigmoid, or linear for hidden layers; always sigmoid for the output).
+where $g$ is the layer's activation function (ReLU, tanh, sigmoid, or linear for hidden layers; sigmoid for classification output and linear for regression output).
 
-The output layer uses the same binary cross-entropy loss as logistic regression:
+For classification, the output uses the same binary cross-entropy loss as logistic regression:
 
 $$
 \mathcal{L} = -\frac{1}{m}\sum_{i=1}^{m}\Big[y_i \log(\hat{y}_i) + (1-y_i)\log(1-\hat{y}_i)\Big]
@@ -51,6 +51,21 @@ $$
 \delta^{(l)} = \left(W^{(l+1)\top} \delta^{(l+1)}\right) \odot g'\left(z^{(l)}\right)
 $$
 
+For regression, the displayed loss is mean half-squared error,
+$\frac{1}{2m}\sum_i(\hat y_i-y_i)^2$. The linear output has the same
+output-layer error signal $\hat y-y$.
+
+## Explore the Playground
+
+- Select input features such as $x_1$, $x_2$, their squares, their product, or sine transforms. At least one feature is required.
+- Select a neuron or connection to enlarge the neuron's activation map and inspect its bias and weights. Switch back to the prediction map when finished. Pause training before editing a weight or bias.
+- Select a data point to see its target, prediction, and activation at the selected neuron. Test points are not used in training.
+- Compare training and test loss. If training loss decreases while test loss increases, the model may be overfitting.
+- Regenerate data to change its seed. A shared link preserves the seed and settings, so the same starting experiment can be reproduced.
+- Blue and orange represent positive and negative values on neuron tiles and weights. Tile intensity is scaled separately for each neuron. On the classification output map they represent the two predicted classes.
+
+The playground stops when the epoch limit is reached, when the loss change falls below its threshold, or when numerical divergence is detected. Reaching the limit does not necessarily mean the model converged.
+
 ## Worked Example
 
 Suppose a 2-input, 1-hidden-neuron (ReLU), 1-output (sigmoid) network sees the point `(1, 1)` with true label `1`:
@@ -66,14 +81,14 @@ Suppose a 2-input, 1-hidden-neuron (ReLU), 1-output (sigmoid) network sees the p
 - **Sigmoid** — squashes to `(0, 1)`, can saturate (near-zero gradients) far from zero.
 - **Linear** — no non-linearity at all; stacking only linear layers is mathematically equivalent to a single linear layer.
 
-Non-ReLU hidden layers (and the always-sigmoid output layer) use **Xavier/Glorot initialization**.
+Non-ReLU hidden layers and output layers use **Xavier/Glorot initialization**.
 
 ## Regularization
 
 - **L2** (`+ (λ/2)·Σw²` to the loss) shrinks all weights smoothly toward zero — the classic choice for smoothing an overly jagged decision boundary.
-- **L1** (`+ λ·Σ|w|` to the loss) pushes some weights all the way to zero, effectively pruning connections.
+- **L1** (`+ λ·Σ|w|` to the loss) encourages small weights. With ordinary gradient updates, weights may oscillate near zero rather than becoming exactly zero.
 
-Both are applied to the gradient during backpropagation, not to biases.
+Both are applied to the gradient during backpropagation, not to biases. The displayed training and test losses exclude the regularization penalty.
 
 ## Why Depth and Non-Linearity Matter
 
@@ -83,7 +98,7 @@ Logistic regression can only draw a straight decision line (or a curve, with han
 
 - Learns non-linear decision boundaries without manual feature engineering
 - Depth lets it compose simple patterns into complex ones
-- Flexible: works for classification, regression, and beyond (this playground focuses on binary classification)
+- Flexible: works for both binary classification and regression in this playground
 
 ## Limitations
 

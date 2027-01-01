@@ -632,11 +632,49 @@ export const mlMetadata = {
     ],
     ogImage: '/og/og-ml.png',
   },
+  'cnn-playground': {
+    title: 'CNN Playground - Interactive Convolution, Pooling and Image Classification',
+    description:
+      'Train a small convolutional neural network in your browser. Inspect 3 by 3 filters, receptive fields, ReLU feature maps, max pooling, class predictions, and held-out accuracy.',
+    keywords: [
+      'CNN playground', 'convolutional neural network', 'CNN visualization', 'convolution filters',
+      'image classification', 'feature maps', 'receptive field', 'max pooling', 'ReLU',
+      'convolution tutorial', 'cross-correlation', 'softmax classifier', 'cross entropy',
+      'backpropagation', 'interactive machine learning', 'deep learning tutorial',
+    ],
+    ogImage: '/og/og-ml.png',
+  },
+  'autoencoder-playground': {
+    title: 'Autoencoder Playground - Interactive Image Reconstruction and Latent Space',
+    description:
+      'Train a denoising autoencoder in your browser. Compress noisy 8 by 8 patterns into a bottleneck, edit latent values, and compare reconstructions and held-out loss.',
+    keywords: [
+      'autoencoder playground', 'autoencoder visualization', 'denoising autoencoder',
+      'image reconstruction', 'latent space', 'bottleneck', 'encoder decoder',
+      'neural network compression', 'representation learning', 'unsupervised learning',
+      'mean squared error', 'interactive machine learning', 'deep learning tutorial',
+      'reconstruction loss', 'latent representation', 'neural network visualization',
+    ],
+    ogImage: '/og/og-ml.png',
+  },
+  'lstm-playground': {
+    title: 'LSTM Playground - Interactive Text Prediction and Memory Gates',
+    description:
+      'Train a small LSTM in your browser and inspect forget, input, and output gates for each word. Explore next-token predictions, held-out loss, and an optional recurrent neural network comparison.',
+    keywords: [
+      'LSTM playground', 'long short-term memory', 'LSTM visualization', 'recurrent neural network',
+      'RNN comparison', 'text prediction', 'next word prediction', 'token prediction',
+      'LSTM gates', 'forget gate', 'input gate', 'output gate', 'cell state',
+      'hidden state', 'backpropagation through time', 'cross entropy',
+      'interactive machine learning', 'sequence learning', 'language model tutorial',
+    ],
+    ogImage: '/og/og-ml.png',
+  },
   'neural-network-playground': {
     title:
       'Neural Network Playground - Multi-Layer Perceptron & Backpropagation | Interactive Visualization',
     description:
-      'Build and train a small neural network live in your browser. Configure hidden layers and neurons, pick an activation function (ReLU, tanh, sigmoid), and watch backpropagation reshape the decision boundary on circle, XOR, gaussian, and spiral datasets. Explore regularization, weight visualization, and how depth solves problems a single layer cannot.',
+      'Build and train a neural network live in your browser. Explore classification and regression datasets, input features, mini-batches, activation functions, regularization, weights, and train/test loss as the predictions change.',
     keywords: [
       'neural network playground',
       'neural network',
@@ -661,6 +699,9 @@ export const mlMetadata = {
       'feedforward neural network',
       'supervised learning',
       'classification algorithm',
+      'neural network regression',
+      'mini-batch gradient descent',
+      'feature engineering',
       'machine learning classification',
       'ML classification',
       'neural network tutorial',
@@ -671,7 +712,7 @@ export const mlMetadata = {
       'ML',
       'deep learning tutorial',
     ],
-    ogImage: '/og/og-ml-neural-network-playground.png',
+    ogImage: '/og/og-ml.png',
   },
 }
 

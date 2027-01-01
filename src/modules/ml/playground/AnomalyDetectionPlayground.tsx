@@ -269,6 +269,7 @@ export function AnomalyDetectionPlayground() {
 
   // Initialize on mount and when parameters change
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize the imperative engine with client-generated data.
     initializeEngine()
   }, [initializeEngine])
 

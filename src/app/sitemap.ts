@@ -205,11 +205,32 @@ export default function sitemap(): MetadataRoute.Sitemap {
         'Logistic Regression - binary classification with sigmoid function visualizations',
     },
     {
+      url: '/ml/cnn-playground',
+      priority: 0.8,
+      changeFrequency: 'monthly' as const,
+      description:
+        'CNN Playground - explore convolution filters, pooling, and image classification',
+    },
+    {
+      url: '/ml/autoencoder-playground',
+      priority: 0.8,
+      changeFrequency: 'monthly' as const,
+      description:
+        'Autoencoder Playground - explore denoising, image reconstruction, and latent representations',
+    },
+    {
+      url: '/ml/lstm-playground',
+      priority: 0.8,
+      changeFrequency: 'monthly' as const,
+      description:
+        'LSTM Playground - explore text prediction, recurrent memory gates, and model training',
+    },
+    {
       url: '/ml/neural-network-playground',
       priority: 0.8,
       changeFrequency: 'monthly' as const,
       description:
-        'Neural Network Playground - build and train a multi-layer perceptron live, exploring activation functions, regularization, and decision boundaries',
+        'Neural Network Playground - explore classification and regression, input features, mini-batches, regularization, and predictions',
     },
     {
       url: '/ml/minmax-scaler',

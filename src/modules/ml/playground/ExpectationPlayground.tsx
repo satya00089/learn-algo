@@ -227,7 +227,12 @@ export function ExpectationPlayground() {
     [distribution, setDistribution]
   )
 
-  const stats = engineRef.current?.getStats()
+  const stats = engineState && {
+    totalRolls: engineState.totalRolls,
+    runningMean: engineState.runningMean,
+    theoreticalExpectation: engineState.theoreticalExpectation,
+    deviation: Math.abs(engineState.runningMean - engineState.theoreticalExpectation),
+  }
 
   // Dice icon mapping
   const diceIcons = {

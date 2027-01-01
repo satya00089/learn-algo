@@ -296,7 +296,47 @@ export default function MLPage() {
       color: 'text-indigo-600 dark:text-indigo-400',
       darkFilter: 'dark:invert',
       difficulty: 'Advanced',
+      comingSoon: false,
+      isNew: true,
+      category: 'Neural Networks',
+    },
+    {
+      title: 'LSTM Playground',
+      description: 'Explore how memory gates process words and predict the next token',
+      href: '/ml/lstm-playground',
+      icon: '/icons/ml/machine-learning.png',
+      iconType: 'image' as const,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      darkFilter: 'dark:invert',
+      difficulty: 'Advanced',
       comingSoon: true,
+      isNew: false,
+      category: 'Neural Networks',
+    },
+    {
+      title: 'Autoencoder Playground',
+      description: 'Compress noisy images into a small code and reconstruct them',
+      href: '/ml/autoencoder-playground',
+      icon: '/icons/ml/machine-learning.png',
+      iconType: 'image' as const,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      darkFilter: 'dark:invert',
+      difficulty: 'Advanced',
+      comingSoon: true,
+      isNew: false,
+      category: 'Neural Networks',
+    },
+    {
+      title: 'CNN Playground',
+      description: 'Explore convolution filters, feature maps, pooling, and image classification',
+      href: '/ml/cnn-playground',
+      icon: '/icons/ml/machine-learning.png',
+      iconType: 'image' as const,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      darkFilter: 'dark:invert',
+      difficulty: 'Advanced',
+      comingSoon: false,
+      isNew: true,
       category: 'Neural Networks',
     },
   ]
@@ -516,6 +556,8 @@ export default function MLPage() {
               <Link
                 key={topic.href}
                 href={topic.comingSoon ? '#' : topic.href}
+                aria-disabled={topic.comingSoon ? true : undefined}
+                tabIndex={topic.comingSoon ? -1 : undefined}
                 className={`group ${topic.comingSoon ? 'pointer-events-none' : ''}`}
               >
                 <div
@@ -544,6 +586,11 @@ export default function MLPage() {
                       {topic.comingSoon && (
                         <span className="text-xs bg-yellow-100 text-yellow-800 mx-2 px-2 py-1 rounded">
                           Soon
+                        </span>
+                      )}
+                      {!topic.comingSoon && topic.isNew && (
+                        <span className="text-xs bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 mx-2 px-2 py-1 rounded font-semibold">
+                          New
                         </span>
                       )}
                     </div>

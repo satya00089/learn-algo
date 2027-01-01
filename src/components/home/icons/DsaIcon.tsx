@@ -3,8 +3,8 @@
 import { useState, useEffect, useRef } from 'react'
 
 export function DsaIcon({ hovered }: Readonly<{ hovered: boolean }>) {
-  const barsRef = useRef<number[]>([4, 2, 7, 1, 5])
   const [bars, setBars] = useState([4, 2, 7, 1, 5])
+  const [sorted, setSorted] = useState<number[]>([])
   const rafRef = useRef(0)
   const lastRef = useRef(0)
   const sortStateRef = useRef<{ arr: number[]; i: number; j: number; sorted: number[] }>({
@@ -27,8 +27,8 @@ export function DsaIcon({ hovered }: Readonly<{ hovered: boolean }>) {
         // reset
         const next = [4, 2, 7, 1, 5]
         sortStateRef.current = { arr: next, i: 0, j: 0, sorted: [] }
-        barsRef.current = [...next]
         setBars([...next])
+        setSorted([])
         return
       }
       const j = s.j
@@ -36,13 +36,13 @@ export function DsaIcon({ hovered }: Readonly<{ hovered: boolean }>) {
         const a = [...s.arr]
         ;[a[j], a[j + 1]] = [a[j + 1], a[j]]
         s.arr = a
-        barsRef.current = [...a]
         setBars([...a])
       }
       if (s.j < n - 2 - s.i) {
         s.j++
       } else {
         s.sorted = [...s.sorted, n - 1 - s.i]
+        setSorted([...s.sorted])
         s.i++
         s.j = 0
       }
@@ -64,7 +64,7 @@ export function DsaIcon({ hovered }: Readonly<{ hovered: boolean }>) {
       {bars.map((v, i) => {
         const h = Math.round((v / max) * 34)
         const x = offsetX + i * (barW + gap)
-        const isSorted = sortStateRef.current.sorted.includes(i)
+        const isSorted = sorted.includes(i)
         const barKey = `bar-pos-${x}`
         return (
           <rect

@@ -64,7 +64,7 @@ export function Breadcrumbs() {
               {index > 0 && <span className="mx-2">/</span>}
               <Link
                 href={crumb.href}
-                className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+                className="inline-flex min-h-6 min-w-6 items-center justify-center transition-colors hover:text-purple-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:hover:text-purple-400"
               >
                 {crumb.label}
               </Link>

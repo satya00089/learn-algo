@@ -122,22 +122,7 @@ export function useShareableQueryState(definitions: readonly ShareableParamDefin
     const applyFromLocation = () => {
       const searchParams = new URLSearchParams(window.location.search)
       lastSearchParamsRef.current = searchParams.toString()
-      const hasManagedParams = definitionsRef.current.some((definition) =>
-        searchParams.has(definition.key)
-      )
-
       for (const definition of definitionsRef.current) {
-        if (!hasManagedParams) {
-          if (!Object.is(definition.value, definition.defaultValue)) {
-            definition.setValue(definition.defaultValue)
-          }
-          continue
-        }
-
-        if (!searchParams.has(definition.key)) {
-          continue
-        }
-
         const parsed = definition.codec.parse(searchParams.get(definition.key))
         if (parsed !== undefined) {
           if (!Object.is(parsed, definition.value)) {
@@ -153,6 +138,8 @@ export function useShareableQueryState(definitions: readonly ShareableParamDefin
     }
 
     applyFromLocation()
+    // URL hydration must finish before the write-back effect runs.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsReady(true)
 
     const handlePopState = () => {

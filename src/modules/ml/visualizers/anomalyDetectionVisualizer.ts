@@ -234,7 +234,7 @@ function drawStatisticalBoundary(
   ctx.lineWidth = 2
   ctx.setLineDash([5, 5])
 
-  if (state.method === 'iqr') {
+  if (state.method === 'iqr' && 'q1' in state.statisticalParams) {
     const { q1, q3, iqr } = state.statisticalParams
 
     // Draw IQR boundaries as rectangles

@@ -58,9 +58,16 @@ npm start
 - `npm run dev` - start the development server
 - `npm run build` - create a production build
 - `npm start` - run the production server
-- `npm run lint` - run Next.js linting
+- `npm run lint` - run ESLint across the project
 - `npm run format` - format the codebase with Prettier
 - `npm run type-check` - run the TypeScript compiler without emitting files
+- `npm run test:ml-engine-regressions` - run focused ML engine regression tests
+- `npm run test:text-sequence` - verify the LSTM and RNN text models
+- `npm run test:lstm-browser` - check the LSTM playground against a running server (`LSTM_TEST_URL`)
+- `npm run test:autoencoder` - verify the autoencoder model and image data
+- `npm run test:autoencoder-browser` - check the autoencoder playground against a running server (`AUTOENCODER_TEST_URL`)
+- `npm run test:cnn` - verify convolution, pooling, gradients, and CNN training
+- `npm run test:cnn-browser` - check the CNN playground against a running server (`CNN_TEST_URL`)
 - `npm run generate:og` - generate Open Graph images
 
 ## Project Structure

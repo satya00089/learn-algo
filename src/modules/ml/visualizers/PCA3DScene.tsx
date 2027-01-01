@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client'
 
 import { useRef, useMemo, useEffect, useState } from 'react'
@@ -53,7 +52,6 @@ export function loadManifest(): Promise<void> {
       for (const [id, entry] of Object.entries(data)) {
         spriteManifest.set(id, entry)
       }
-      const sheets = new Set([...spriteManifest.values()].map((e) => e.sheet_url)).size
     })
     .catch((e) => console.error('Failed to load sprite manifest', e))
   return manifestPromise
@@ -98,13 +96,11 @@ loadManifest()
 function MoviePosterSprite({
   position,
   tmdbId,
-  title,
   onHover,
   onClick,
 }: {
   position: [number, number, number]
   tmdbId: number
-  title: string
   onHover?: (hovered: boolean) => void
   onClick?: () => void
 }) {
@@ -248,7 +244,6 @@ function MoviePosterPoints({
             key={`poster-${metadata.tmdbId || index}`}
             position={[point.x, point.z || 0, -point.y]}
             tmdbId={metadata.tmdbId}
-            title={metadata.title}
             onHover={(hovered) => setHoveredIndex(hovered ? index : null)}
             onClick={() => metadata && onPosterClick?.(metadata)}
           />

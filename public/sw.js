@@ -74,30 +74,36 @@ self.addEventListener('fetch', (event) => {
 
         return response
       })
-      .catch(() => {
-        // Network failed, try cache
-        return caches.match(request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse
-          }
-
-          // If not in cache and offline, return offline page
-          if (request.destination === 'document') {
-            return caches.match('/')
-          }
-
-          // For other resources, return a basic response
-          return new Response('Offline - Resource not available', {
-            status: 503,
-            statusText: 'Service Unavailable',
-            headers: new Headers({
-              'Content-Type': 'text/plain',
-            }),
-          })
-        })
-      })
+      .catch(() => offlineResponse(request))
   )
 })
+
+// Network failed: answer from the cache, or with an offline fallback.
+async function offlineResponse(request) {
+  const cachedResponse = await caches.match(request)
+  if (cachedResponse) {
+    return cachedResponse
+  }
+
+  // If not in cache and offline, return offline page
+  if (request.destination === 'document') {
+    const url = new URL(request.url)
+    // These playgrounds apply shared query settings on the client.
+    if (url.search && ['/ml/neural-network-playground', '/ml/lstm-playground', '/ml/autoencoder-playground', '/ml/cnn-playground'].includes(url.pathname)) {
+      return (await caches.match(url.pathname)) || caches.match('/')
+    }
+    return caches.match('/')
+  }
+
+  // For other resources, return a basic response
+  return new Response('Offline - Resource not available', {
+    status: 503,
+    statusText: 'Service Unavailable',
+    headers: new Headers({
+      'Content-Type': 'text/plain',
+    }),
+  })
+}
 
 // Message event - for manual cache updates
 self.addEventListener('message', (event) => {

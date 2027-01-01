@@ -17,6 +17,7 @@ import { useTheme } from '@/core/theme'
 import { ShareButton } from '@/core/controls'
 import { PlaygroundHeader } from '@/components/PlaygroundHeader'
 import { RelatedAlgorithms } from '@/components/RelatedAlgorithms'
+import { gaussianRandom } from '../algorithms/gaussianRandom'
 import { GMMEngine } from '../engines/GMMEngine'
 import { useGMMPlayground } from '../hooks/useGMMPlayground'
 import { drawGMMClustering, drawLogLikelihoodChart } from '../visualizers/gmmVisualizer'
@@ -184,17 +185,9 @@ export function GMMPlayground() {
     [xMin, xMax, yMin, yMax]
   )
 
-  // Gaussian random number generator
-  const gaussianRandom = () => {
-    let u = 0,
-      v = 0
-    while (u === 0) u = Math.random()
-    while (v === 0) v = Math.random()
-    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)
-  }
-
   // Initialize with default data
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Generate random sample data after hydration.
     generateData('blobs')
   }, [generateData])
 
@@ -754,18 +747,18 @@ export function GMMPlayground() {
                     {engineState?.isConverged ? 'Yes' : 'No'}
                   </span>
                 </div>
-                {engineState && engineRef.current && (
+                {engineState && (
                   <>
                     <div className="flex justify-between">
                       <span className="text-gray-600 dark:text-gray-400">BIC:</span>
                       <span className="font-mono text-gray-900 dark:text-white">
-                        {engineRef.current.getBIC().toFixed(2)}
+                        {engineState.bic.toFixed(2)}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600 dark:text-gray-400">AIC:</span>
                       <span className="font-mono text-gray-900 dark:text-white">
-                        {engineRef.current.getAIC().toFixed(2)}
+                        {engineState.aic.toFixed(2)}
                       </span>
                     </div>
                   </>

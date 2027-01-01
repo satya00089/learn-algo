@@ -47,6 +47,12 @@ export function PolynomialRegressionPlayground() {
   const [hoveredDegree, setHoveredDegree] = useState<number | null>(null)
   const [compareIteration, setCompareIteration] = useState(0)
   const [allConverged, setAllConverged] = useState(false)
+  const [compareCosts, setCompareCosts] = useState<Record<number, number>>({})
+  const updateCompareCosts = useCallback(() => {
+    setCompareCosts(Object.fromEntries(
+      Array.from(compareEnginesRef.current, ([degree, engine]) => [degree, engine.getState().cost])
+    ))
+  }, [])
 
   // Dataset generators
   const generateDataset = useCallback((type: string): Point2D[] => {
@@ -131,6 +137,7 @@ export function PolynomialRegressionPlayground() {
   const [currentPoints, setCurrentPoints] = useState<Point2D[]>([])
 
   // Initialize with dataset
+  /* eslint-disable react-hooks/set-state-in-effect -- Synchronize client-generated data and imperative engines when their configuration changes. */
   useEffect(() => {
     const points = generateDataset(selectedDataset)
     setCurrentPoints(points)
@@ -159,11 +166,13 @@ export function PolynomialRegressionPlayground() {
           })
           compareEnginesRef.current.set(d, engine)
         }
+        updateCompareCosts()
         setCompareIteration(0)
         setAllConverged(false)
       }
     }
-  }, [selectedDataset, degree, learningRate, maxIterations, generateDataset, compareMode])
+  }, [selectedDataset, degree, learningRate, maxIterations, generateDataset, compareMode, updateCompareCosts])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Canvas configuration
   const canvasConfig = useMemo(
@@ -379,15 +388,8 @@ export function PolynomialRegressionPlayground() {
   // Determine fit quality for a degree
   const getFitQuality = useCallback(
     (d: number, cost?: number): string => {
-      let currentCost: number
-
-      if (compareMode && compareEnginesRef.current.has(d)) {
-        currentCost = compareEnginesRef.current.get(d)!.getState().cost
-      } else if (cost === undefined) {
-        return 'Unknown'
-      } else {
-        currentCost = cost
-      }
+      if (cost === undefined) return 'Unknown'
+      const currentCost = cost
 
       // More realistic heuristic based on cost and degree relationship
       // Low degree (1-2): Likely underfitting unless cost is very low
@@ -411,7 +413,7 @@ export function PolynomialRegressionPlayground() {
       if (currentCost < 2) return 'Acceptable'
       return 'Overfitting' // High cost + high degree = overfitting to noise
     },
-    [compareMode]
+    []
   )
 
   // Trigger redraw when state changes
@@ -434,6 +436,7 @@ export function PolynomialRegressionPlayground() {
 
       if (anyChanged) {
         setCompareIteration((prev) => prev + 1)
+        updateCompareCosts()
         // Check if all converged
         const allDone = Array.from(compareEnginesRef.current.values()).every(
           (eng) => eng.getState().isConverged
@@ -454,6 +457,7 @@ export function PolynomialRegressionPlayground() {
       compareEnginesRef.current.forEach((engine) => {
         engine.run()
       })
+      updateCompareCosts()
       setAllConverged(true)
       redraw()
     } else if (engineRef.current) {
@@ -468,6 +472,7 @@ export function PolynomialRegressionPlayground() {
       compareEnginesRef.current.forEach((engine) => {
         engine.reset()
       })
+      updateCompareCosts()
       setCompareIteration(0)
       setAllConverged(false)
       redraw()
@@ -498,6 +503,7 @@ export function PolynomialRegressionPlayground() {
 
         if (anyActive) {
           setCompareIteration((prev) => prev + 1)
+          updateCompareCosts()
           redraw()
         }
 
@@ -736,10 +742,10 @@ export function PolynomialRegressionPlayground() {
                     <div className="font-bold mb-1">Degree {hoveredDegree}</div>
                     <div>
                       Cost:{' '}
-                      {compareEnginesRef.current.get(hoveredDegree)?.getState().cost.toFixed(4)}
+                      {compareCosts[hoveredDegree]?.toFixed(4)}
                     </div>
                     {(() => {
-                      const fitQuality = getFitQuality(hoveredDegree)
+                      const fitQuality = getFitQuality(hoveredDegree, compareCosts[hoveredDegree])
                       let colorClass = 'text-yellow-400 dark:text-yellow-600'
 
                       if (fitQuality === 'Good Fit' || fitQuality === 'Acceptable') {

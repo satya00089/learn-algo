@@ -85,6 +85,7 @@ export function EnsembleModelsPlayground() {
 
   // Initialize data
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Generate random sample data after hydration.
     generateData()
   }, [generateData])
 

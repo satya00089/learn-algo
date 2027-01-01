@@ -148,7 +148,13 @@ export function VariancePlayground() {
     handleReset()
   }, [resetDeck, handleReset])
 
-  const stats = engineRef.current?.getStats()
+  const stats = engineState && {
+    totalDraws: engineState.totalDraws,
+    availableCards: Object.values(engineState.deck).filter(Boolean).length,
+    runningVariance: engineState.runningVariance,
+    theoreticalVariance: engineState.theoreticalVariance,
+    theoreticalExpectation: engineState.theoreticalExpectation,
+  }
 
   return (
     <div className="h-screen overflow-hidden bg-gray-50 dark:bg-gray-900 p-4">

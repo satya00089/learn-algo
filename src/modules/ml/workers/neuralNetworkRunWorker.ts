@@ -1,46 +1,54 @@
 import { NeuralNetworkEngine, type NeuralNetworkSnapshot } from '../engines/NeuralNetworkEngine'
 
-type NeuralNetworkRunRequest = {
-  type: 'run'
-  snapshot: NeuralNetworkSnapshot
-}
+export type NeuralNetworkWorkerRequest =
+  | { type: 'start'; mode: 'play' | 'run'; snapshot: NeuralNetworkSnapshot }
+  | { type: 'learning-rate'; learningRate: number }
 
-type NeuralNetworkRunResponse =
-  | {
-      type: 'done'
-      state: ReturnType<NeuralNetworkEngine['getState']>
-    }
-  | {
-      type: 'error'
-      error: string
-    }
+export type NeuralNetworkWorkerResponse =
+  | { type: 'progress' | 'done'; snapshot: NeuralNetworkSnapshot }
+  | { type: 'error'; error: string }
 
 const workerScope = self as unknown as {
-  onmessage: ((event: MessageEvent<NeuralNetworkRunRequest>) => void) | null
-  postMessage: (message: NeuralNetworkRunResponse) => void
+  onmessage: ((event: MessageEvent<NeuralNetworkWorkerRequest>) => void) | null
+  postMessage: (message: NeuralNetworkWorkerResponse) => void
 }
 
-workerScope.onmessage = (event: MessageEvent<NeuralNetworkRunRequest>) => {
-  const { data } = event
+let engine: NeuralNetworkEngine | null = null
 
-  if (data.type !== 'run') return
-
+function playChunk() {
+  if (!engine) return
   try {
-    const engine = NeuralNetworkEngine.fromSnapshot(data.snapshot)
-    engine.run()
-
-    const response: NeuralNetworkRunResponse = {
-      type: 'done',
-      state: engine.getState(),
-    }
-    workerScope.postMessage(response)
+    for (let i = 0; i < 5 && !engine.getState().stopReason; i++) engine.step()
+    const snapshot = engine.createSnapshot()
+    const done = snapshot.state.stopReason !== null
+    workerScope.postMessage({ type: done ? 'done' : 'progress', snapshot })
+    if (!done) setTimeout(playChunk, 100)
   } catch (error) {
-    const response: NeuralNetworkRunResponse = {
+    workerScope.postMessage({
       type: 'error',
-      error: error instanceof Error ? error.message : 'Unknown neural network worker error',
-    }
-    workerScope.postMessage(response)
+      error: error instanceof Error ? error.message : 'Neural network worker failed.',
+    })
   }
 }
 
-export {}
+workerScope.onmessage = (event: MessageEvent<NeuralNetworkWorkerRequest>) => {
+  try {
+    if (event.data.type === 'learning-rate') {
+      engine?.updateLearningRate(event.data.learningRate)
+      return
+    }
+
+    engine = NeuralNetworkEngine.fromSnapshot(event.data.snapshot)
+    if (event.data.mode === 'run') {
+      engine.run()
+      workerScope.postMessage({ type: 'done', snapshot: engine.createSnapshot() })
+    } else {
+      playChunk()
+    }
+  } catch (error) {
+    workerScope.postMessage({
+      type: 'error',
+      error: error instanceof Error ? error.message : 'Neural network worker failed.',
+    })
+  }
+}

@@ -235,6 +235,7 @@ export function LogisticRegressionPlayground() {
 
   // Initialize with sample data
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Generate random sample data after hydration.
     generateData('linear')
   }, [generateData])
 
