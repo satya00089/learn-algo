@@ -69,7 +69,7 @@ export interface CNNSnapshot {
   state: CNNState
 }
 
-const zeros = (size: number) => Array<number>(size).fill(0)
+const zeros = (size: number) => new Array<number>(size).fill(0)
 const matrix = (rows: number, columns: number) => Array.from({ length: rows }, () => zeros(columns))
 
 function cloneParameters(parameters: CNNParameters): CNNParameters {
@@ -102,6 +102,39 @@ function classIndex(sample: AutoencoderSample, classes: readonly string[]): numb
   const index = classes.indexOf(sample.family)
   if (index < 0) throw new Error(`Unknown image class: ${sample.family}`)
   return index
+}
+
+/** Strongest activation in the 2x2 pool window whose top-left corner is (row, column) in feature coordinates. */
+function strongestInWindow(activation: number[], featureSide: number, row: number, column: number): number {
+  let best = (row * 2) * featureSide + column * 2
+  for (let y = 0; y < CNN_POOL_SIDE_SIZE; y++) {
+    for (let x = 0; x < CNN_POOL_SIDE_SIZE; x++) {
+      const candidate = (row * 2 + y) * featureSide + column * 2 + x
+      if (activation[candidate] > activation[best]) best = candidate
+    }
+  }
+  return best
+}
+
+function poolFilter(activation: number[], featureSide: number, poolSide: number): { pooled: number[]; indices: number[] } {
+  const pooled = zeros(poolSide * poolSide)
+  const indices = zeros(poolSide * poolSide)
+  for (let row = 0; row < poolSide; row++) {
+    for (let column = 0; column < poolSide; column++) {
+      const best = strongestInWindow(activation, featureSide, row, column)
+      const index = row * poolSide + column
+      pooled[index] = activation[best]
+      indices[index] = best
+    }
+  }
+  return { pooled, indices }
+}
+
+function classScore(weights: number[], bias: number, features: number[]): number {
+  let sum = bias
+  for (let i = 0; i < features.length; i++) sum += weights[i] * features[i]
+  if (!Number.isFinite(sum)) throw new Error('The CNN produced non-finite class scores.')
+  return sum
 }
 
 export class CNNEngine {
@@ -167,7 +200,7 @@ export class CNNEngine {
     return {
       kernels: matrix(this.config.filters, CNN_KERNEL_SIDE * CNN_KERNEL_SIDE)
         .map((row) => row.map(() => (this.random() * 2 - 1) * kernelScale)),
-      convolutionBiases: Array<number>(this.config.filters).fill(0.05),
+      convolutionBiases: new Array<number>(this.config.filters).fill(0.05),
       outputWeights: matrix(this.classes.length, features)
         .map((row) => row.map(() => (this.random() * 2 - 1) * outputScale)),
       outputBiases: zeros(this.classes.length),
@@ -185,53 +218,54 @@ export class CNNEngine {
 
   forward(input: number[]): CNNForward {
     validateInput(input)
-    const { padding, featureSide, poolSide } = this.geometry
-    const convolution = matrix(this.config.filters, featureSide * featureSide)
-    const activation = matrix(this.config.filters, featureSide * featureSide)
-    const pooled = matrix(this.config.filters, poolSide * poolSide)
-    const poolIndices = matrix(this.config.filters, poolSide * poolSide)
+    const { featureSide, poolSide } = this.geometry
+    const convolution: number[][] = []
+    const activation: number[][] = []
+    const pooled: number[][] = []
+    const poolIndices: number[][] = []
     for (let filter = 0; filter < this.config.filters; filter++) {
-      for (let row = 0; row < featureSide; row++) {
-        for (let column = 0; column < featureSide; column++) {
-          let sum = this.parameters.convolutionBiases[filter]
-          for (let y = 0; y < CNN_KERNEL_SIDE; y++) {
-            for (let x = 0; x < CNN_KERNEL_SIDE; x++) {
-              sum += pixelAt(input, row + y - padding, column + x - padding) *
-                this.parameters.kernels[filter][y * CNN_KERNEL_SIDE + x]
-            }
-          }
-          if (!Number.isFinite(sum)) throw new Error('The CNN produced a non-finite convolution value.')
-          const index = row * featureSide + column
-          convolution[filter][index] = sum
-          activation[filter][index] = Math.max(0, sum)
-        }
-      }
-      for (let row = 0; row < poolSide; row++) {
-        for (let column = 0; column < poolSide; column++) {
-          let bestIndex = (row * 2) * featureSide + column * 2
-          for (let y = 0; y < 2; y++) {
-            for (let x = 0; x < 2; x++) {
-              const candidate = (row * 2 + y) * featureSide + column * 2 + x
-              if (activation[filter][candidate] > activation[filter][bestIndex]) bestIndex = candidate
-            }
-          }
-          const index = row * poolSide + column
-          pooled[filter][index] = activation[filter][bestIndex]
-          poolIndices[filter][index] = bestIndex
-        }
-      }
+      const maps = this.convolveFilter(input, filter)
+      const pools = poolFilter(maps.activation, featureSide, poolSide)
+      convolution.push(maps.convolution)
+      activation.push(maps.activation)
+      pooled.push(pools.pooled)
+      poolIndices.push(pools.indices)
     }
     const features = pooled.flat()
-    const logits = this.parameters.outputWeights.map((weights, classNumber) => {
-      let sum = this.parameters.outputBiases[classNumber]
-      for (let i = 0; i < features.length; i++) sum += weights[i] * features[i]
-      if (!Number.isFinite(sum)) throw new Error('The CNN produced non-finite class scores.')
-      return sum
-    })
+    const logits = this.parameters.outputWeights.map((weights, classNumber) =>
+      classScore(weights, this.parameters.outputBiases[classNumber], features))
     const maximumLogit = Math.max(...logits)
     const denominator = logits.reduce((sum, value) => sum + Math.exp(value - maximumLogit), 0)
     const probabilities = logits.map((value) => Math.exp(value - maximumLogit) / denominator)
     return { convolution, activation, pooled, poolIndices, logits, probabilities, maximumLogit, logDenominator: Math.log(denominator) }
+  }
+
+  private convolveFilter(input: number[], filter: number): { convolution: number[]; activation: number[] } {
+    const { featureSide } = this.geometry
+    const convolution = zeros(featureSide * featureSide)
+    const activation = zeros(featureSide * featureSide)
+    for (let row = 0; row < featureSide; row++) {
+      for (let column = 0; column < featureSide; column++) {
+        const sum = this.convolutionAt(input, filter, row, column)
+        const index = row * featureSide + column
+        convolution[index] = sum
+        activation[index] = Math.max(0, sum)
+      }
+    }
+    return { convolution, activation }
+  }
+
+  private convolutionAt(input: number[], filter: number, row: number, column: number): number {
+    const { padding } = this.geometry
+    let sum = this.parameters.convolutionBiases[filter]
+    for (let y = 0; y < CNN_KERNEL_SIDE; y++) {
+      for (let x = 0; x < CNN_KERNEL_SIDE; x++) {
+        sum += pixelAt(input, row + y - padding, column + x - padding) *
+          this.parameters.kernels[filter][y * CNN_KERNEL_SIDE + x]
+      }
+    }
+    if (!Number.isFinite(sum)) throw new Error('The CNN produced a non-finite convolution value.')
+    return sum
   }
 
   sampleLoss(sample: AutoencoderSample): number {
@@ -260,7 +294,13 @@ export class CNNEngine {
     const result = this.forward(sample.input)
     const outputDelta = [...result.probabilities]
     outputDelta[classIndex(sample, this.classes)] -= 1
-    const features = result.pooled.flat()
+    const featureGradient = this.accumulateOutputGradients(outputDelta, result.pooled.flat(), gradients)
+    for (let filter = 0; filter < this.config.filters; filter++) {
+      this.accumulateFilterGradients(sample.input, result, filter, featureGradient, gradients)
+    }
+  }
+
+  private accumulateOutputGradients(outputDelta: number[], features: number[], gradients: CNNParameters): number[] {
     const featureGradient = zeros(features.length)
     for (let output = 0; output < this.classes.length; output++) {
       gradients.outputBiases[output] += outputDelta[output]
@@ -269,20 +309,25 @@ export class CNNEngine {
         featureGradient[feature] += outputDelta[output] * this.parameters.outputWeights[output][feature]
       }
     }
-    for (let filter = 0; filter < this.config.filters; filter++) {
-      const { padding, featureSide, poolSide } = this.geometry
-      for (let pool = 0; pool < poolSide * poolSide; pool++) {
-        const index = result.poolIndices[filter][pool]
-        if (result.convolution[filter][index] <= 0) continue
-        const delta = featureGradient[filter * poolSide * poolSide + pool]
-        const row = Math.floor(index / featureSide)
-        const column = index % featureSide
-        gradients.convolutionBiases[filter] += delta
-        for (let y = 0; y < CNN_KERNEL_SIDE; y++) {
-          for (let x = 0; x < CNN_KERNEL_SIDE; x++) {
-            gradients.kernels[filter][y * CNN_KERNEL_SIDE + x] +=
-              delta * pixelAt(sample.input, row + y - padding, column + x - padding)
-          }
+    return featureGradient
+  }
+
+  private accumulateFilterGradients(
+    input: number[], result: CNNForward, filter: number, featureGradient: number[], gradients: CNNParameters,
+  ): void {
+    const { padding, featureSide, poolSide } = this.geometry
+    const poolCount = poolSide * poolSide
+    for (let pool = 0; pool < poolCount; pool++) {
+      const index = result.poolIndices[filter][pool]
+      if (result.convolution[filter][index] <= 0) continue
+      const delta = featureGradient[filter * poolCount + pool]
+      const row = Math.floor(index / featureSide)
+      const column = index % featureSide
+      gradients.convolutionBiases[filter] += delta
+      for (let y = 0; y < CNN_KERNEL_SIDE; y++) {
+        for (let x = 0; x < CNN_KERNEL_SIDE; x++) {
+          gradients.kernels[filter][y * CNN_KERNEL_SIDE + x] +=
+            delta * pixelAt(input, row + y - padding, column + x - padding)
         }
       }
     }

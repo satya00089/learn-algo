@@ -195,7 +195,7 @@ async function main() {
     const copied = await page.evaluate(() => document.documentElement.dataset.copiedUrl)
     assert.ok(copied)
     assert.equal(copied, page.url(), 'Share must copy the current settings')
-    assert.deepEqual([...new URL(copied).searchParams.keys()].sort(), ['code', 'lr', 'noise', 'seed'])
+    assert.deepEqual([...new URL(copied).searchParams.keys()].sort((a, b) => a.localeCompare(b)), ['code', 'lr', 'noise', 'seed'])
     await page.evaluate(`Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: function () { return Promise.reject(new Error('Simulated clipboard failure')) } }

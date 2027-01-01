@@ -47,7 +47,7 @@ async function freezeWindow(page: Page, row: number, column: number) {
   await new Promise((resolve) => setTimeout(resolve, 350))
 }
 
-async function windowPosition(page: Page) {
+function windowPosition(page: Page): Promise<number> {
   return page.$eval('#cnn-window', (element) => Number((element as HTMLInputElement).value))
 }
 
@@ -219,7 +219,7 @@ async function main() {
     const copied = await page.evaluate(() => document.documentElement.dataset.copiedUrl)
     assert.ok(copied)
     assert.equal(copied, page.url())
-    assert.deepEqual([...new URL(copied).searchParams.keys()].sort(), ['filters', 'lr', 'noise', 'seed'])
+    assert.deepEqual([...new URL(copied).searchParams.keys()].sort((a, b) => a.localeCompare(b)), ['filters', 'lr', 'noise', 'seed'])
     await page.reload({ waitUntil: 'networkidle2' })
     await page.waitForSelector('#cnn-rate')
     assert.equal(await page.$eval('#cnn-noise', (element) => (element as HTMLInputElement).value), '15')
@@ -449,8 +449,10 @@ async function main() {
     }
     for (const name of ['data', 'convolution', 'prediction']) {
       await page.locator(`nav[aria-label="Playground sections"] button[aria-controls="cnn-${name}-panel"]`).click()
-      await page.focus(`#cnn-${name}-panel`)
-      await page.keyboard.press('End')
+      await page.evaluate((id) => {
+        const panel = document.getElementById(`cnn-${id}-panel`)
+        if (panel) panel.scrollTop = panel.scrollHeight
+      }, name)
       await page.waitForFunction((id) => {
         const panel = document.querySelector<HTMLElement>(`#cnn-${id}-panel`)
         return !!panel && panel.scrollTop > 0 && panel.scrollHeight - panel.clientHeight - panel.scrollTop <= 1

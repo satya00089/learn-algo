@@ -31,7 +31,7 @@ export interface AutoencoderSnapshot {
 }
 
 const HIDDEN_UNITS = 16
-const zeros = (size: number) => Array<number>(size).fill(0)
+const zeros = (size: number) => new Array<number>(size).fill(0)
 const sigmoid = (value: number) => 1 / (1 + Math.exp(-value))
 
 function cloneParameters(parameters: AutoencoderParameters): AutoencoderParameters {

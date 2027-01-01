@@ -53,7 +53,7 @@ export interface TextSequenceSnapshot {
   state: TextSequenceState
 }
 
-const zeros = (size: number) => Array<number>(size).fill(0)
+const zeros = (size: number) => new Array<number>(size).fill(0)
 const matrix = (rows: number, columns: number) => Array.from({ length: rows }, () => zeros(columns))
 const sigmoid = (value: number) => 1 / (1 + Math.exp(-value))
 

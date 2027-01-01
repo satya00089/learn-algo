@@ -28,7 +28,7 @@ function digitGroups(): Array<Array<Omit<AutoencoderSample, 'input' | 'split'>>>
   const groups: Array<Array<Omit<AutoencoderSample, 'input' | 'split'>>> = DIGIT_CLASSES.map(() => [])
   HANDWRITTEN_DIGIT_ROWS.forEach((row, index) => {
     const digit = Number(row[0])
-    const pixels = Array.from(row.slice(1), (character) => parseInt(character, 17) / 16)
+    const pixels = Array.from(row.slice(1), (character) => Number.parseInt(character, 17) / 16)
     if (!Number.isInteger(digit) || digit < 0 || digit > 9 || row.length !== AUTOENCODER_PIXELS + 1 ||
         pixels.some((value) => !Number.isFinite(value) || value < 0 || value > 1)) {
       throw new Error('The handwritten digit data is malformed.')

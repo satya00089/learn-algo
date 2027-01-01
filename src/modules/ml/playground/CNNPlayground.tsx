@@ -30,7 +30,7 @@ import type { CNNWorkerRequest, CNNWorkerResponse } from '../workers/cnnWorker'
 
 const MAX_EPOCHS = 200
 const SCAN_INTERVAL_MS = 400
-const BLANK_IMAGE = Array<number>(AUTOENCODER_SIDE * AUTOENCODER_SIDE).fill(0)
+const BLANK_IMAGE = new Array<number>(AUTOENCODER_SIDE * AUTOENCODER_SIDE).fill(0)
 const cardClass = 'rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800'
 const fieldClass = 'rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 [color-scheme:light] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 dark:[color-scheme:dark] [@media(pointer:coarse)]:min-h-11'
 const rangeClass = 'themed-range nn-range mt-1 h-2 w-full cursor-pointer rounded-lg bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-700'
@@ -45,7 +45,7 @@ const fixed = (value: number, digits: number) => {
   const text = value.toFixed(digits)
   return Number(text) === 0 ? (0).toFixed(digits) : text
 }
-const variantNumber = (sample: AutoencoderSample) => Number(/(\d+)$/.exec(sample.label)?.[1] ?? 0)
+const variantNumber = (sample: AutoencoderSample) => Number(sample.label.split(' ').pop() ?? 0)
 
 function ImagePicker({ dataset, selected, onSelect }: {
   dataset: CNNDataset
@@ -326,7 +326,7 @@ function Workspace({ settings, dataset, modelKey }: {
       </nav>
 
       <main className="mb-8 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 overflow-hidden xl:mb-0 xl:grid-cols-[minmax(220px,265px)_minmax(0,1fr)_minmax(280px,350px)]">
-        <section id="cnn-data-panel" aria-labelledby="cnn-data-title" data-tour="playground-parameters" tabIndex={0}
+        <section id="cnn-data-panel" aria-labelledby="cnn-data-title" data-tour="playground-parameters"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-3 ${panel === 'data' ? 'block' : 'hidden'} xl:block`}>
           <h2 id="cnn-data-title" className="text-base font-bold">Image &amp; settings</h2>
           <div role="group" aria-label="Image source" className="grid grid-cols-2 gap-0.5 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900">
@@ -402,11 +402,11 @@ function Workspace({ settings, dataset, modelKey }: {
           <p className="text-[11px] text-gray-500 dark:text-gray-400">Settings reset training. Links share settings and seed, not weights.</p>
         </section>
 
-        <section id="cnn-convolution-panel" aria-labelledby="cnn-convolution-title" tabIndex={0}
+        <section id="cnn-convolution-panel" aria-labelledby="cnn-convolution-title"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-3 ${panel === 'convolution' ? 'block' : 'hidden'} xl:block`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="cnn-convolution-title" className="text-base font-bold">Inside the CNN</h2>
-            <label className="flex items-center gap-2 text-xs">Filter
+            <label className="flex items-center gap-2 text-xs">Filter{' '}
               <select id="cnn-filter" name="cnn-filter" aria-label="Selected filter" value={selectedFilter} onChange={(event) => setFilter(Number(event.target.value))} className={fieldClass}>
                 {Array.from({ length: settings.filters }, (_, index) => <option key={index} value={index}>{index + 1}</option>)}
               </select>
@@ -466,7 +466,7 @@ function Workspace({ settings, dataset, modelKey }: {
           <p className="text-xs text-gray-600 dark:text-gray-300">Blue = positive, orange = negative, white = near zero. Colors are scaled separately for each map.</p>
         </section>
 
-        <section id="cnn-prediction-panel" aria-labelledby="cnn-prediction-title" tabIndex={0}
+        <section id="cnn-prediction-panel" aria-labelledby="cnn-prediction-title"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-12 ${panel === 'prediction' ? 'block' : 'hidden'} xl:block`}>
           <h2 id="cnn-prediction-title" className="text-base font-bold">Prediction</h2>
           <p className="text-xs text-gray-600 dark:text-gray-300">

@@ -36,7 +36,7 @@ export function createTextCorpus(seed: number): TextCorpus {
   const train = sentences.slice(0, split)
   const test = sentences.slice(split)
   const words = new Set(train.flatMap(tokenizeText))
-  const vocabulary = [START_TOKEN, END_TOKEN, UNKNOWN_TOKEN, ...Array.from(words).sort()]
+  const vocabulary = [START_TOKEN, END_TOKEN, UNKNOWN_TOKEN, ...Array.from(words).sort((a, b) => a.localeCompare(b))]
   return { train, test, vocabulary }
 }
 
