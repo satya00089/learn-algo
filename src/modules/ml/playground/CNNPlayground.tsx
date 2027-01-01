@@ -47,11 +47,11 @@ const fixed = (value: number, digits: number) => {
 }
 const variantNumber = (sample: AutoencoderSample) => Number(sample.label.split(' ').pop() ?? 0)
 
-function ImagePicker({ dataset, selected, onSelect }: {
+function ImagePicker({ dataset, selected, onSelect }: Readonly<{
   dataset: CNNDataset
   selected: AutoencoderSample
   onSelect: (id: string) => void
-}) {
+}>) {
   const variants = useMemo(() => [...dataset.test, ...dataset.train]
     .filter((item) => item.family === selected.family)
     .sort((a, b) => variantNumber(a) - variantNumber(b)), [dataset, selected.family])
@@ -68,7 +68,7 @@ function ImagePicker({ dataset, selected, onSelect }: {
           {dataset.classes.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
       </div>
-      <div role="group" aria-label={`${selected.family} images`}>
+      <fieldset className="m-0 min-w-0 border-0 p-0" aria-label={`${selected.family} images`}>
         <div className="mb-1 flex items-center justify-between text-xs font-semibold">
           <span>Pick an image</span>
           <span className="font-normal text-gray-500 dark:text-gray-400"><span className="rounded bg-amber-500 px-1 text-[10px] font-bold text-black">H</span> held-out</span>
@@ -89,19 +89,33 @@ function ImagePicker({ dataset, selected, onSelect }: {
             )
           })}
         </div>
-      </div>
+      </fieldset>
     </div>
   )
 }
 type Panel = 'data' | 'convolution' | 'prediction'
+const PANEL_LABELS: Record<Panel, string> = { data: 'Image', convolution: 'Convolution', prediction: 'Prediction' }
 
-function FeatureGrid({ values, side, selected, label, testId }: {
+function trainingStatus(busy: boolean, epoch: number): string {
+  if (busy) return 'Training'
+  if (epoch === 0) return 'Untrained'
+  if (epoch >= MAX_EPOCHS) return 'Epoch limit reached'
+  return 'Paused'
+}
+
+function drawnPredictionNote(blank: boolean, epoch: number, confidencePercent: string): string {
+  if (blank) return 'The canvas is blank, so this prediction is meaningless. Draw something.'
+  if (epoch === 0) return 'The model is untrained, so predictions are near-random. Press Run first.'
+  return `Confidence ${confidencePercent}% after ${epoch} epochs.`
+}
+
+function FeatureGrid({ values, side, selected, label, testId }: Readonly<{
   values: number[]
   side: number
   selected: number
   label: string
   testId: string
-}) {
+}>) {
   const max = Math.max(0.000001, ...values.map(Math.abs))
   return (
     <div role="img" aria-label={`${label}, ${side} by ${side}. Selected value ${values[selected].toFixed(3)}.`}
@@ -117,7 +131,7 @@ function FeatureGrid({ values, side, selected, label, testId }: {
   )
 }
 
-function LossChart({ state }: { state: CNNState }) {
+function LossChart({ state }: Readonly<{ state: CNNState }>) {
   const max = Math.max(0.001, ...state.trainHistory, ...state.testHistory)
   const points = (values: number[]) => values.map((value, index) => {
     const x = 8 + index / Math.max(1, values.length - 1) * 284
@@ -150,11 +164,11 @@ function LossChart({ state }: { state: CNNState }) {
   )
 }
 
-function Workspace({ settings, dataset, modelKey }: {
+function Workspace({ settings, dataset, modelKey }: Readonly<{
   settings: Settings
   dataset: CNNDataset
   modelKey: string
-}) {
+}>) {
   const config = useMemo<CNNConfig>(() => ({
     train: dataset.train,
     test: dataset.test,
@@ -174,8 +188,8 @@ function Workspace({ settings, dataset, modelKey }: {
   // One window control: a position on the feature map (left to right, then top to bottom).
   // It starts paused at the top-left; Play sweeps it across the image.
   const [playing, setPlaying] = useState(false)
-  const [rawPosition, setPosition] = useState(0)
-  const position = Math.min(rawPosition, geo.windows - 1)
+  const [windowPosition, setWindowPosition] = useState(0)
+  const position = Math.min(windowPosition, geo.windows - 1)
   const row = Math.floor(position / geo.featureSide)
   const column = position % geo.featureSide
   // The 3x3 window's top-left corner in the image; with padding it can start outside the image (zeros there).
@@ -225,7 +239,7 @@ function Workspace({ settings, dataset, modelKey }: {
 
   useEffect(() => {
     if (!playing) return
-    const timer = window.setInterval(() => setPosition((current) => (Math.min(current, geo.windows - 1) + 1) % geo.windows), SCAN_INTERVAL_MS)
+    const timer = window.setInterval(() => setWindowPosition((current) => (Math.min(current, geo.windows - 1) + 1) % geo.windows), SCAN_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [playing, geo.windows])
 
@@ -294,11 +308,11 @@ function Workspace({ settings, dataset, modelKey }: {
           </div>
           <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
           <div className="text-sm"><span className="text-xs text-gray-500 dark:text-gray-400">Epoch </span><strong data-testid="cnn-epoch">{state.epoch}</strong><span className="text-xs text-gray-500 dark:text-gray-400"> / {MAX_EPOCHS}</span></div>
-          <span role="status" className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-            {busy ? 'Training' : state.epoch === 0 ? 'Untrained' : state.epoch >= MAX_EPOCHS ? 'Epoch limit reached' : 'Paused'}
-          </span>
+          <output className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+            {trainingStatus(busy, state.epoch)}
+          </output>
           <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
-          <div role="group" aria-label="Image dataset" className="flex items-center gap-1.5">
+          <fieldset className="m-0 min-w-0 border-0 p-0 flex items-center gap-1.5" aria-label="Image dataset">
             <span className="text-xs font-semibold">Images</span>
             <div className="flex gap-0.5 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900">
               {CNN_DATASET_KINDS.map((kind) => (
@@ -310,7 +324,7 @@ function Workspace({ settings, dataset, modelKey }: {
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
         </div>
         {error && <p role="alert" className="mt-2 rounded bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p>}
       </div>
@@ -320,7 +334,7 @@ function Workspace({ settings, dataset, modelKey }: {
           <button key={name} type="button" aria-controls={`cnn-${name}-panel`} aria-pressed={panel === name}
             onClick={() => setPanel(name)}
             className={`flex-1 rounded px-2 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${panel === name ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200'}`}>
-            {name === 'data' ? 'Image' : name === 'convolution' ? 'Convolution' : 'Prediction'}
+            {PANEL_LABELS[name]}
           </button>
         ))}
       </nav>
@@ -329,19 +343,19 @@ function Workspace({ settings, dataset, modelKey }: {
         <section id="cnn-data-panel" aria-labelledby="cnn-data-title" data-tour="playground-parameters"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-3 ${panel === 'data' ? 'block' : 'hidden'} xl:block`}>
           <h2 id="cnn-data-title" className="text-base font-bold">Image &amp; settings</h2>
-          <div role="group" aria-label="Image source" className="grid grid-cols-2 gap-0.5 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900">
+          <fieldset className="m-0 min-w-0 border-0 p-0 grid grid-cols-2 gap-0.5 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900" aria-label="Image source">
             {([['dataset', 'Dataset image'], ['draw', 'Draw your own']] as const).map(([value, text]) => (
               <button key={value} type="button" aria-pressed={source === value} onClick={() => setSource(value)}
                 className={`rounded px-2 py-1 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 [@media(pointer:coarse)]:min-h-11 ${source === value
                   ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-700 hover:bg-gray-200 dark:text-gray-200 dark:hover:bg-gray-700'}`}>{text}</button>
             ))}
-          </div>
+          </fieldset>
           {drawn ? (
             <div className="space-y-1.5">
               <div className="mx-auto w-full max-w-40">
                 <PixelDrawPad pixels={drawing} onChange={setDrawing} tool={tool} window={{ row: inputRow, column: inputColumn, side: CNN_KERNEL_SIDE }} />
               </div>
-              <div className="flex items-center gap-1" role="group" aria-label="Drawing tools">
+              <fieldset className="m-0 min-w-0 border-0 p-0 flex items-center gap-1" aria-label="Drawing tools">
                 {(['ink', 'erase'] as const).map((name) => (
                   <button key={name} type="button" aria-pressed={tool === name} onClick={() => setTool(name)}
                     className={`rounded border px-2 py-1 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 [@media(pointer:coarse)]:min-h-11 ${tool === name
@@ -352,7 +366,7 @@ function Workspace({ settings, dataset, modelKey }: {
                   className="rounded border border-gray-300 px-2 py-1 text-xs font-semibold hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:border-gray-600 dark:hover:bg-gray-700 [@media(pointer:coarse)]:min-h-11">Copy</button>
                 <button type="button" onClick={() => setDrawing(BLANK_IMAGE)} disabled={blankDrawing}
                   className="ml-auto rounded border border-gray-300 px-2 py-1 text-xs font-semibold hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40 dark:border-gray-600 dark:hover:bg-gray-700 [@media(pointer:coarse)]:min-h-11">Clear</button>
-              </div>
+              </fieldset>
               <p className="text-[11px] text-gray-500 dark:text-gray-400">Click or drag to draw a {dataset.kind === 'digits' ? 'digit' : 'shape'}; the prediction updates live. This tiny model saw few examples, so expect mistakes.</p>
             </div>
           ) : (
@@ -412,7 +426,7 @@ function Workspace({ settings, dataset, modelKey }: {
               </select>
             </label>
           </div>
-          <div className="space-y-1 text-xs" role="group" aria-label="Window position">
+          <fieldset className="m-0 min-w-0 border-0 p-0 space-y-1 text-xs" aria-label="Window position">
             <div className="flex items-center gap-2">
               <Tooltip text={playing ? 'Pause window' : 'Play window'}>
                 <button type="button" aria-label={playing ? 'Pause window' : 'Play window'} aria-pressed={playing}
@@ -423,7 +437,7 @@ function Workspace({ settings, dataset, modelKey }: {
               </Tooltip>
               <input id="cnn-window" type="range" aria-label="Window position" min={0} max={geo.windows - 1} step={1} value={position}
                 aria-valuetext={`Window ${position + 1} of ${geo.windows}: row ${row + 1}, column ${column + 1}`}
-                onChange={(event) => { setPlaying(false); setPosition(Number(event.target.value)) }}
+                onChange={(event) => { setPlaying(false); setWindowPosition(Number(event.target.value)) }}
                 className={`${rangeClass} !mt-0 min-w-0 flex-1`} />
               <span className="w-20 shrink-0 text-right font-mono text-gray-700 dark:text-gray-200" data-testid="cnn-window-readout">
                 {position + 1} / {geo.windows}
@@ -432,7 +446,7 @@ function Workspace({ settings, dataset, modelKey }: {
             <p className="text-gray-500 dark:text-gray-400">
               Window at row {row + 1}, column {column + 1} of the {geo.featureSide}×{geo.featureSide} map. Sweeps left → right, then top → bottom, one step at a time.
             </p>
-          </div>
+          </fieldset>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(90px,120px)_minmax(110px,140px)_minmax(0,1fr)]" data-tour="playground-visualization">
             <div>
               <h3 className="mb-1 text-xs font-semibold">Input window</h3>
@@ -472,10 +486,9 @@ function Workspace({ settings, dataset, modelKey }: {
           <p className="text-xs text-gray-600 dark:text-gray-300">
             {drawn ? <>Your drawing</> : <>Actual: <strong>{sample.family}</strong></>} &middot; Predicted: <strong data-testid="cnn-prediction">{classes[predictionIndex]}</strong>
           </p>
-          {drawn && <p role="status" className="text-[11px] text-gray-500 dark:text-gray-400">
-            {blankDrawing ? 'The canvas is blank, so this prediction is meaningless. Draw something.'
-              : state.epoch === 0 ? 'The model is untrained, so predictions are near-random. Press Run first.' : `Confidence ${(result.probabilities[predictionIndex] * 100).toFixed(1)}% after ${state.epoch} epochs.`}
-          </p>}
+          {drawn && <output className="block text-[11px] text-gray-500 dark:text-gray-400">
+            {drawnPredictionNote(blankDrawing, state.epoch, (result.probabilities[predictionIndex] * 100).toFixed(1))}
+          </output>}
           <ol className="space-y-1" aria-label="Class probabilities">
             {classes.map((name, index) => (
               <li key={name}>
@@ -514,7 +527,7 @@ export function CNNPlayground() {
         <p className="mb-2 hidden text-sm text-gray-600 dark:text-gray-300 sm:block [@media(max-height:500px)]:hidden">Train a small convolutional network and inspect how filters transform an image.</p>
         {settings.isReady
           ? <Workspace modelKey={modelKey} settings={settings} dataset={dataset} />
-          : <p role="status" className="text-sm text-gray-600 dark:text-gray-300">Preparing the CNN...</p>}
+          : <output className="block text-sm text-gray-600 dark:text-gray-300">Preparing the CNN...</output>}
         <div className="fixed bottom-0 right-4 z-50 w-96 max-w-[calc(100vw-2rem)]">
           <div className={`${cardClass} rounded-b-none shadow-2xl`}>
             <button type="button" aria-label="Toggle related algorithms" aria-expanded={relatedOpen} aria-controls="cnn-related-algorithms"

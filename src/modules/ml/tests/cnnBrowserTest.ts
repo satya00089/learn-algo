@@ -253,7 +253,7 @@ async function main() {
     await waitForEpoch(page, 0)
     await page.locator('button[aria-label="Run to epoch limit"]').click()
     await page.waitForFunction(() => Number(document.querySelector('[data-testid="cnn-epoch"]')?.textContent) === 200, { timeout: 90000 })
-    await page.waitForFunction(() => document.querySelector('[data-tour="playground-controls"] [role="status"]')?.textContent === 'Epoch limit reached')
+    await page.waitForFunction(() => document.querySelector('[data-tour="playground-controls"] output')?.textContent === 'Epoch limit reached')
     await page.locator('button[aria-label="Reset CNN"]').click()
     await waitForEpoch(page, 0)
 
@@ -308,7 +308,7 @@ async function main() {
     await page.locator('button[aria-label="Play window"]').click()
     const visited = [await windowPosition(page)]
     for (let step = 0; step < 6; step++) {
-      const previous = visited[visited.length - 1]
+      const previous = visited.at(-1) ?? 0
       await page.waitForFunction((last) => Number((document.getElementById('cnn-window') as HTMLInputElement)?.value) !== last,
         { polling: 50, timeout: 5000 }, previous)
       visited.push(await windowPosition(page))
@@ -327,7 +327,7 @@ async function main() {
     assert.equal(await windowPosition(page), parked + 1, 'the slider steps one position at a time')
     await setWindow(page, 35)
     assert.equal(await page.$eval('[data-testid="cnn-window-readout"]', (element) => element.textContent?.trim()), '36 / 36')
-    assert.match(await page.$eval('[role="group"][aria-label="Window position"]', (element) => element.textContent ?? ''), /row 6, column 6/)
+    assert.match(await page.$eval('fieldset[aria-label="Window position"]', (element) => element.textContent ?? ''), /row 6, column 6/)
     await setWindow(page, 0)
 
     // Padding: a 1 px border gives 8x8 maps and 4x4 pools; the window can start outside the image.

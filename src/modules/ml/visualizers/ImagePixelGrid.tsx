@@ -8,7 +8,7 @@ interface ImagePixelGridProps {
   window?: { row: number; column: number; side: number }
 }
 
-export function ImagePixelGrid({ pixels, label, testId, window: selected }: ImagePixelGridProps) {
+export function ImagePixelGrid({ pixels, label, testId, window: selected }: Readonly<ImagePixelGridProps>) {
   const rows = Array.from({ length: AUTOENCODER_SIDE }, (_, row) =>
     pixels.slice(row * AUTOENCODER_SIDE, (row + 1) * AUTOENCODER_SIDE).map((value) => value >= 0.5 ? '1' : '0').join(''))
   const windowLabel = selected ? ` Selected window starts at row ${selected.row + 1}, column ${selected.column + 1}.` : ''

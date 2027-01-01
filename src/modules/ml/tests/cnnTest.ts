@@ -85,7 +85,7 @@ test('default CNN learns held-out shape variants and reports their real accuracy
 test('training ignores test labels and snapshots resume reproducibly', () => {
   const first = new CNNEngine(config)
   const changedTest = new CNNEngine({ ...config, test: dataset.test.map((sample) => ({
-    ...sample, family: CNN_CLASSES[(CNN_CLASSES.findIndex((name) => name === sample.family) + 1) % CNN_CLASSES.length],
+    ...sample, family: CNN_CLASSES[((CNN_CLASSES as readonly string[]).indexOf(sample.family) + 1) % CNN_CLASSES.length],
   })) })
   first.step()
   changedTest.step()

@@ -24,6 +24,11 @@ export function paintPixel(pixels: number[], index: number, tool: PadTool): numb
   return next
 }
 
+function describeCell(value: number): string {
+  if (value >= 0.5) return 'ink'
+  return value > 0 ? 'faint ink' : 'empty'
+}
+
 interface PixelDrawPadProps {
   pixels: number[]
   onChange: (update: (previous: number[]) => number[]) => void
@@ -32,13 +37,13 @@ interface PixelDrawPadProps {
 }
 
 /** Editable 8x8 canvas: mouse/touch/pen drag, plus arrow keys and Space/Enter for keyboard users. */
-export function PixelDrawPad({ pixels, onChange, tool, window: selected }: PixelDrawPadProps) {
-  const padRef = useRef<HTMLDivElement>(null)
+export function PixelDrawPad({ pixels, onChange, tool, window: selected }: Readonly<PixelDrawPadProps>) {
+  const padRef = useRef<HTMLFieldSetElement>(null)
   const painting = useRef(false)
   const lastIndex = useRef(-1)
   const [cursor, setCursor] = useState(0)
 
-  const cellAt = (event: PointerEvent<HTMLDivElement>) => {
+  const cellAt = (event: PointerEvent<HTMLFieldSetElement>) => {
     const box = padRef.current?.getBoundingClientRect()
     if (!box || box.width === 0) return -1
     const column = Math.min(SIDE - 1, Math.max(0, Math.floor((event.clientX - box.left) / box.width * SIDE)))
@@ -69,7 +74,7 @@ export function PixelDrawPad({ pixels, onChange, tool, window: selected }: Pixel
   }
 
   return (
-    <div role="group" aria-label="Drawing canvas, 8 by 8 pixels. Use arrow keys to move and Space to paint."
+    <fieldset aria-label="Drawing canvas, 8 by 8 pixels. Use arrow keys to move and Space to paint."
       data-testid="cnn-draw-pad" ref={padRef}
       onPointerDown={(event) => {
         if (event.button !== 0 && event.pointerType === 'mouse') return
@@ -82,13 +87,13 @@ export function PixelDrawPad({ pixels, onChange, tool, window: selected }: Pixel
       onPointerMove={(event) => { if (painting.current) paintAt(cellAt(event)) }}
       onPointerUp={() => { painting.current = false; lastIndex.current = -1 }}
       onPointerCancel={() => { painting.current = false; lastIndex.current = -1 }}
-      className="relative aspect-square w-full touch-none select-none overflow-hidden rounded border border-gray-400 bg-gray-600 p-px dark:border-gray-500">
+      className="relative m-0 aspect-square w-full min-w-0 touch-none select-none overflow-hidden rounded border border-gray-400 bg-gray-600 p-px dark:border-gray-500">
       <div className="relative grid h-full w-full grid-cols-8 gap-px">
         {pixels.map((value, index) => {
           const shade = Math.round(value * 255)
           return (
             <button key={index} type="button" data-cell={index} data-value={value} tabIndex={index === cursor ? 0 : -1}
-              aria-label={`Row ${Math.floor(index / SIDE) + 1}, column ${index % SIDE + 1}, ${value >= 0.5 ? 'ink' : value > 0 ? 'faint ink' : 'empty'}`}
+              aria-label={`Row ${Math.floor(index / SIDE) + 1}, column ${index % SIDE + 1}, ${describeCell(value)}`}
               onFocus={() => setCursor(index)} onKeyDown={(event) => onKeyDown(event, index)}
               style={{ backgroundColor: `rgb(${shade}, ${shade}, ${shade})` }}
               className="cursor-crosshair focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-400" />
@@ -102,6 +107,6 @@ export function PixelDrawPad({ pixels, onChange, tool, window: selected }: Pixel
             height: `${selected.side / SIDE * 100}%`,
           }} />}
       </div>
-    </div>
+    </fieldset>
   )
 }
