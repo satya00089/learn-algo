@@ -335,8 +335,8 @@ export default function MLPage() {
       color: 'text-indigo-600 dark:text-indigo-400',
       darkFilter: 'dark:invert',
       difficulty: 'Advanced',
-      comingSoon: false,
-      isNew: true,
+      comingSoon: true,
+      isNew: false,
       category: 'Neural Networks',
     },
   ]
