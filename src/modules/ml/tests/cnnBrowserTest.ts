@@ -143,15 +143,14 @@ async function main() {
     })
 
     await page.goto(`${origin}/ml`, { waitUntil: 'networkidle2', timeout: 90000 })
-    for (const name of ['LSTM Playground', 'Autoencoder Playground']) {
+    for (const name of ['LSTM Playground', 'Autoencoder Playground', 'CNN Playground']) {
       await page.waitForFunction((title) => Array.from(document.querySelectorAll('a[href="#"]'))
         .some((link) => link.textContent?.includes(title) && link.textContent?.includes('Soon') &&
           link.getAttribute('aria-disabled') === 'true' && link.getAttribute('tabindex') === '-1'), {}, name)
     }
-    const card = await page.waitForSelector(`a[href="${route}"]`)
-    assert.ok(card)
-    assert.ok((await card.$$eval('span', (nodes) => nodes.map((node) => node.textContent?.trim()))).includes('New'))
-    await card.click()
+    // Soon: the catalog card is disabled, but the route still works when opened directly.
+    assert.equal(await page.$(`a[href="${route}"]`), null, 'A Soon playground must not link from the catalog')
+    await page.goto(`${origin}${route}`, { waitUntil: 'domcontentloaded', timeout: 90000 })
     await page.waitForSelector('button[aria-label="Step one epoch"]', { visible: true, timeout: 90000 })
     assert.match(await page.title(), /CNN Playground/)
     assert.equal(await page.$eval('link[rel="canonical"]', (element) => element.getAttribute('href')), 'https://www.learn-algo.com/ml/cnn-playground')
