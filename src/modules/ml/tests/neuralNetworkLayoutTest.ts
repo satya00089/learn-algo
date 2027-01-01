@@ -14,7 +14,7 @@ async function openPlayground(page: Page, width: number, height: number) {
   await page.waitForSelector('#nn-network-panel')
 }
 
-async function measureLayout(page: Page) {
+function measureLayout(page: Page) {
   return page.evaluate(() => {
     const sections = ['data', 'network', 'output'].map((name) => {
       const element = document.querySelector<HTMLElement>(`#nn-${name}-panel`)

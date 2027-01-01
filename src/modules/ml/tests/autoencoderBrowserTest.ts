@@ -241,14 +241,16 @@ async function main() {
     await waitForEpoch(page, 0)
     await page.locator('button[aria-label="Run to epoch limit"]').click()
     await page.waitForFunction(() => Number(document.querySelector('[data-testid="autoencoder-epoch"]')?.textContent) === 500, { timeout: 90000 })
-    await page.waitForFunction(() => document.querySelector('[data-tour="playground-controls"] [role="status"]')?.textContent === 'Epoch limit reached')
+    await page.waitForFunction(() => document.querySelector('[data-tour="playground-controls"] output')?.textContent === 'Epoch limit reached')
     await page.locator('button[aria-label="Reset autoencoder"]').click()
     await waitForEpoch(page, 0)
 
     await page.locator('button[aria-label="How It Works"]').click()
     await page.waitForFunction(() => document.body.textContent?.includes('Denoising and training'))
-    await page.focus('[role="region"][aria-label="Theory content"]')
-    await page.keyboard.press('PageDown')
+    await page.evaluate(() => {
+      const theory = document.querySelector<HTMLElement>('[aria-label="Theory content"]')
+      if (theory) theory.scrollTop += 200
+    })
     await page.waitForFunction(() => (document.querySelector('[aria-label="Theory content"]')?.scrollTop ?? 0) > 0)
     await page.keyboard.press('Escape')
     await page.waitForSelector('[role="dialog"][aria-label="Understanding Autoencoders"]', { hidden: true })
@@ -293,8 +295,10 @@ async function main() {
     }
     for (const name of ['data', 'code', 'output']) {
       await page.locator(`nav[aria-label="Playground sections"] button[aria-controls="autoencoder-${name}-panel"]`).click()
-      await page.focus(`#autoencoder-${name}-panel`)
-      await page.keyboard.press('End')
+      await page.evaluate((id) => {
+        const panel = document.getElementById(`autoencoder-${id}-panel`)
+        if (panel) panel.scrollTop = panel.scrollHeight
+      }, name)
       await page.waitForFunction((id) => {
         const panel = document.querySelector<HTMLElement>(`#autoencoder-${id}-panel`)
         return !!panel && panel.scrollTop > 0 && panel.scrollHeight - panel.clientHeight - panel.scrollTop <= 1

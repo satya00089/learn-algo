@@ -19,6 +19,13 @@ import type { NeuralNetworkWorkerRequest, NeuralNetworkWorkerResponse } from '..
 
 let failures = 0
 
+/** Penalty contribution of one weight for the selected regularization (checked against the engine's formula). */
+function penaltyFor(regularization: string, weight: number): number {
+  if (regularization === 'l1') return Math.abs(weight)
+  if (regularization === 'l2') return weight * weight / 2
+  return 0
+}
+
 function assert(condition: boolean, message: string) {
   if (condition) {
     console.log(`  ✅ ${message}`)
@@ -340,16 +347,14 @@ console.log('Test 7: Numerical divergence is surfaced without corrupting the mod
 console.log()
 
 console.log('Test 8: Regression datasets and deterministic regeneration')
-{
-  for (const type of ['plane', 'multi-gaussian'] as const) {
-    const first = generateNeuralNetworkDataset(type, { numPoints: 51, seed: 17 })
-    const second = generateNeuralNetworkDataset(type, { numPoints: 51, seed: 17 })
-    assert(first.length === 51 && JSON.stringify(first) === JSON.stringify(second), `[${type}] is repeatable and has the requested size`)
-    assert(first.every((point) => point.label !== undefined && point.label >= -1 && point.label <= 1), `[${type}] has bounded continuous targets`)
-  }
-  for (const type of ['circle', 'gaussian', 'spiral'] as const) {
-    assert(generateNeuralNetworkDataset(type, { numPoints: 51 }).length === 51, `[${type}] supports odd dataset sizes`)
-  }
+for (const type of ['plane', 'multi-gaussian'] as const) {
+  const first = generateNeuralNetworkDataset(type, { numPoints: 51, seed: 17 })
+  const second = generateNeuralNetworkDataset(type, { numPoints: 51, seed: 17 })
+  assert(first.length === 51 && JSON.stringify(first) === JSON.stringify(second), `[${type}] is repeatable and has the requested size`)
+  assert(first.every((point) => point.label !== undefined && point.label >= -1 && point.label <= 1), `[${type}] has bounded continuous targets`)
+}
+for (const type of ['circle', 'gaussian', 'spiral'] as const) {
+  assert(generateNeuralNetworkDataset(type, { numPoints: 51 }).length === 51, `[${type}] supports odd dataset sizes`)
 }
 console.log()
 
@@ -379,24 +384,22 @@ console.log('Test 9: Mini-batch snapshots resume deterministically')
 console.log()
 
 console.log('Test 10: Saturated classification loss remains meaningful')
-{
-  for (const [label, logit] of [[0, 1000], [1, -1000]] as const) {
-    const engine = new NeuralNetworkEngine({
-      points: [{ x: 1, y: 0, label }],
-      hiddenLayers: [],
-      activation: 'tanh',
-      learningRate: 1,
-      regularization: 'none',
-      regularizationRate: 0,
-      maxEpochs: 3,
-      convergenceThreshold: 1e-7,
-      initialWeights: [[[logit, 0]]],
-      initialBiases: [[0]],
-    })
-    assert(Math.abs(engine.getState().loss - 1000) < 1e-9, `[class ${label}] extreme misclassification has the correct loss`)
-    engine.step()
-    assert(engine.getState().loss < 1000 && engine.getState().stopReason === null, `[class ${label}] saturated training continues instead of falsely converging`)
-  }
+for (const [label, logit] of [[0, 1000], [1, -1000]] as const) {
+  const engine = new NeuralNetworkEngine({
+    points: [{ x: 1, y: 0, label }],
+    hiddenLayers: [],
+    activation: 'tanh',
+    learningRate: 1,
+    regularization: 'none',
+    regularizationRate: 0,
+    maxEpochs: 3,
+    convergenceThreshold: 1e-7,
+    initialWeights: [[[logit, 0]]],
+    initialBiases: [[0]],
+  })
+  assert(Math.abs(engine.getState().loss - 1000) < 1e-9, `[class ${label}] extreme misclassification has the correct loss`)
+  engine.step()
+  assert(engine.getState().loss < 1000 && engine.getState().stopReason === null, `[class ${label}] saturated training continues instead of falsely converging`)
 }
 console.log()
 
@@ -505,7 +508,7 @@ console.log('Test 13: Gradients across problem types and regularization')
         const objective = (weights: number[][][], biases: number[][]) => {
           const loss = new NeuralNetworkEngine({ ...config, initialWeights: weights, initialBiases: biases }).getState().loss
           const penalty = weights.flat(2).reduce((sum, weight) =>
-            sum + (regularization === 'l1' ? Math.abs(weight) : regularization === 'l2' ? weight * weight / 2 : 0), 0)
+            sum + penaltyFor(regularization, weight), 0)
           return loss + config.regularizationRate * penalty
         }
         for (let layer = 0; layer < initialWeights.length; layer++) {

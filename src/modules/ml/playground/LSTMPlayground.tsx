@@ -1,7 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { FaFastForward, FaPause, FaPlay, FaRedo, FaStepForward } from 'react-icons/fa'
+import { FaFastForward, FaRedo, FaStepForward } from 'react-icons/fa'
 import { PlaygroundHeader } from '@/components/PlaygroundHeader'
 import { RelatedAlgorithms } from '@/components/RelatedAlgorithms'
 import { TheoryModal } from '@/components/TheoryModal'
@@ -23,6 +23,7 @@ import {
 } from '../engines/TextSequenceEngine'
 import { LSTM_LEARNING_RATES, useLSTMPlayground } from '../hooks/useLSTMPlayground'
 import type { TextSequenceWorkerRequest, TextSequenceWorkerResponse } from '../workers/textSequenceWorker'
+import { PlayPauseButton } from './PlayPauseButton'
 
 const MAX_EPOCHS = 200
 const cardClass = 'rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800'
@@ -34,30 +35,35 @@ const iconButtonClass = 'inline-flex h-8 w-8 items-center justify-center rounded
 
 type Settings = ReturnType<typeof useLSTMPlayground>
 type Panel = 'text' | 'cell' | 'prediction'
+const PANEL_LABELS: Record<Panel, string> = { text: 'Text', cell: 'LSTM cell', prediction: 'Prediction' }
 
-function Gate({ name, description, value, candidate = false }: {
+function trainingStatus(busy: boolean, epoch: number): string {
+  if (busy) return 'Training'
+  if (epoch === 0) return 'Untrained'
+  if (epoch >= MAX_EPOCHS) return 'Epoch limit reached'
+  return 'Paused'
+}
+
+function Gate({ name, description, value, candidate = false }: Readonly<{
   name: string
   description: string
   value: number
   candidate?: boolean
-}) {
+}>) {
   const min = candidate ? -1 : 0
-  const percentage = Math.max(0, Math.min(100, (value - min) / (1 - min) * 100))
   return (
     <div className="rounded border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-gray-900/50">
       <div className="flex items-center justify-between gap-1 text-xs">
         <strong>{name}</strong><span className="font-mono">{value.toFixed(3)}</span>
       </div>
-      <div className="mt-1 h-2 overflow-hidden rounded bg-gray-200 dark:bg-gray-700"
-        role="meter" aria-label={`${name} value`} aria-valuemin={min} aria-valuemax={1} aria-valuenow={Number(value.toFixed(3))}>
-        <div className={`h-full rounded ${candidate ? 'bg-orange-500' : 'bg-blue-600'}`} style={{ width: `${percentage}%` }} />
-      </div>
+      <meter className={`gate-meter${candidate ? ' gate-meter-candidate' : ''}`}
+        min={min} max={1} value={value} aria-label={`${name} value`} />
       <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">{description}</p>
     </div>
   )
 }
 
-function CellInspector({ frame, unit }: { frame: SequenceFrame; unit: number }) {
+function CellInspector({ frame, unit }: Readonly<{ frame: SequenceFrame; unit: number }>) {
   const forget = frame.forget[unit]
   const input = frame.input[unit]
   const candidate = frame.candidate[unit]
@@ -84,7 +90,7 @@ function CellInspector({ frame, unit }: { frame: SequenceFrame; unit: number }) 
   )
 }
 
-function LossChart({ state, rnn }: { state: TextSequenceState; rnn: TextSequenceState | null }) {
+function LossChart({ state, rnn }: Readonly<{ state: TextSequenceState; rnn: TextSequenceState | null }>) {
   const histories = [state.trainHistory, state.testHistory, ...(rnn ? [rnn.testHistory] : [])]
   const max = Math.max(0.01, ...histories.flat())
   const points = (values: number[]) => values.map((value, index) => {
@@ -122,13 +128,13 @@ function LossChart({ state, rnn }: { state: TextSequenceState; rnn: TextSequence
   )
 }
 
-function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
+function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: Readonly<{
   settings: Settings
   corpus: TextCorpus
   prompt: string
   setPrompt: (value: string) => void
   modelKey: string
-}) {
+}>) {
   const config = useMemo<TextSequenceConfig>(() => ({
     model: 'lstm',
     vocabulary: corpus.vocabulary,
@@ -171,6 +177,7 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
   const frame = frames[index]
   const rnnFrame = rnnEngine?.forward(tokens)[index]
   const observedNext = index < visibleWords.length ? visibleWords[index] : exampleTarget?.word
+  const exampleSplitLabel = exampleTarget?.split === 'test' ? 'held-out' : 'training'
   const unknownWords = visibleWords.filter((word) => !corpus.vocabulary.includes(word))
   const state = snapshot.state
   const rnnState = rnnSnapshot?.state ?? null
@@ -244,7 +251,7 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
       const parts = sentence.split(' ')
       setPrompt(parts.slice(0, -1).join(' '))
       setSelectedStep(null)
-      setExampleTarget({ word: parts[parts.length - 1], split })
+      setExampleTarget({ word: parts.at(-1) ?? '', split })
     }
   }
 
@@ -263,22 +270,16 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
       <div className={`${cardClass} mb-2 shrink-0 p-2`} data-tour="playground-controls">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1">
-            <Tooltip text={busy ? 'Pause training' : 'Play'}>
-              <button type="button" aria-label={busy ? 'Pause training' : 'Play'} onClick={() => busy ? stop() : start('play')}
-                disabled={!busy && state.epoch >= MAX_EPOCHS}
-                className="flex h-8 w-8 items-center justify-center rounded bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40">
-                {busy ? <FaPause size={12} /> : <FaPlay size={12} />}
-              </button>
-            </Tooltip>
+            <PlayPauseButton running={busy} disabled={!busy && state.epoch >= MAX_EPOCHS} onPlay={() => start('play')} onPause={stop} />
             <Tooltip text="Step one epoch"><button type="button" aria-label="Step one epoch" onClick={() => start('step')} disabled={busy || state.epoch >= MAX_EPOCHS} className={iconButtonClass}><FaStepForward size={12} /></button></Tooltip>
             <Tooltip text="Run to epoch limit"><button type="button" aria-label="Run to epoch limit" onClick={() => start('run')} disabled={busy || state.epoch >= MAX_EPOCHS} className={iconButtonClass}><FaFastForward size={12} /></button></Tooltip>
             <Tooltip text="Reset models"><button type="button" aria-label="Reset models" onClick={reset} className={iconButtonClass}><FaRedo size={12} /></button></Tooltip>
           </div>
           <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
           <div className="text-sm"><span className="text-xs text-gray-500 dark:text-gray-400">Epoch </span><strong data-testid="lstm-epoch">{state.epoch}</strong><span className="text-xs text-gray-500 dark:text-gray-400"> / {MAX_EPOCHS}</span></div>
-          <span role="status" className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-            {busy ? 'Training' : state.epoch === 0 ? 'Untrained' : state.epoch >= MAX_EPOCHS ? 'Epoch limit reached' : 'Paused'}
-          </span>
+          <output className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+            {trainingStatus(busy, state.epoch)}
+          </output>
           <span className="text-xs text-gray-500 dark:text-gray-400">Training steps change weights; token steps inspect the sequence.</span>
         </div>
         {error && <p role="alert" className="mt-2 rounded bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p>}
@@ -289,13 +290,13 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
           <button key={name} type="button" aria-controls={`lstm-${name}-panel`} aria-pressed={panel === name}
             onClick={() => setPanel(name)}
             className={`flex-1 rounded px-2 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${panel === name ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200'}`}>
-            {name === 'text' ? 'Text' : name === 'cell' ? 'LSTM cell' : 'Prediction'}
+            {PANEL_LABELS[name]}
           </button>
         ))}
       </nav>
 
       <main className="mb-8 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 overflow-hidden xl:mb-0 xl:grid-cols-[minmax(210px,250px)_minmax(0,1fr)_minmax(280px,350px)]">
-        <section id="lstm-text-panel" aria-labelledby="lstm-text-title" data-tour="playground-parameters" tabIndex={0}
+        <section id="lstm-text-panel" aria-labelledby="lstm-text-title" data-tour="playground-parameters"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-3 ${panel === 'text' ? 'block' : 'hidden'} xl:block`}>
           <h2 id="lstm-text-title" className="text-base font-bold">Text &amp; settings</h2>
           <p className="text-xs text-gray-600 dark:text-gray-300">A small, original toy corpus of {corpus.train.length} training and {corpus.test.length} held-out sentences.</p>
@@ -316,8 +317,8 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
               onChange={(event) => updatePrompt(event.target.value)}
               className={`${fieldClass} mt-1 w-full resize-none`} aria-describedby="lstm-prompt-help" />
             <p id="lstm-prompt-help" className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Prediction only, not training. Up to 240 characters; lowercased, punctuation ignored. Avoid sensitive text.</p>
-            {words.length > MAX_PROMPT_TOKENS && <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-300">Using the most recent {MAX_PROMPT_TOKENS} words.</p>}
-            {unknownWords.length > 0 && <p role="status" className="mt-1 break-words text-xs text-amber-700 dark:text-amber-300">Unknown words use &lt;unk&gt;: {Array.from(new Set(unknownWords)).join(', ')}. Predictions may be unreliable.</p>}
+            {words.length > MAX_PROMPT_TOKENS && <output className="mt-1 block text-xs text-amber-700 dark:text-amber-300">Using the most recent {MAX_PROMPT_TOKENS} words.</output>}
+            {unknownWords.length > 0 && <output className="mt-1 block break-words text-xs text-amber-700 dark:text-amber-300">Unknown words use &lt;unk&gt;: {Array.from(new Set(unknownWords)).join(', ')}. Predictions may be unreliable.</output>}
           </div>
           <div className="border-t border-gray-200 pt-2 dark:border-gray-700">
             <label htmlFor="lstm-units" className="flex justify-between gap-2 text-xs font-semibold"><span>Hidden units</span><span>{settings.hiddenSize}</span></label>
@@ -334,7 +335,7 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
           </div>
           <label className="flex min-h-6 items-center gap-2 text-xs [@media(pointer:coarse)]:min-h-11">
             <input type="checkbox" checked={settings.compare} disabled={busy} onChange={(event) => settings.setCompare(event.target.checked)} className={checkboxClass} />
-            Compare a basic RNN
+            {' '}Compare a basic RNN
           </label>
           <div className="flex items-center justify-between gap-2">
             <button type="button" disabled={busy} onClick={() => settings.setSeed((settings.seed + 1) >>> 0)}
@@ -344,11 +345,11 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
           <p className="text-[11px] text-gray-500 dark:text-gray-400">Settings reset training. Models run locally. Shared links exclude your text and weights.</p>
         </section>
 
-        <section id="lstm-cell-panel" aria-labelledby="lstm-cell-title" tabIndex={0}
+        <section id="lstm-cell-panel" aria-labelledby="lstm-cell-title"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-3 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-3 ${panel === 'cell' ? 'block' : 'hidden'} xl:block`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="lstm-cell-title" className="text-base font-bold">Inside the LSTM</h2>
-            <label className="flex items-center gap-2 text-xs">Hidden unit
+            <label className="flex items-center gap-2 text-xs">Hidden unit{' '}
               <select aria-label="Hidden unit" value={unit} onChange={(event) => setUnit(Number(event.target.value))} className={fieldClass}>
                 {Array.from({ length: settings.hiddenSize }, (_, indexValue) => <option key={indexValue} value={indexValue}>{indexValue + 1}</option>)}
               </select>
@@ -356,7 +357,7 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
           </div>
           <div>
             <p className="mb-1 text-xs font-semibold">Select an input token</p>
-            <div role="region" aria-label="Token timeline" tabIndex={0}
+            <section aria-label="Token timeline"
               className={`${scrollbarClass} flex gap-1 overflow-x-auto rounded border border-gray-200 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 dark:border-gray-700`}>
               {['Start', ...visibleWords].map((word, wordIndex) => (
                 <button key={`${wordIndex}:${word}`} type="button" aria-pressed={index === wordIndex}
@@ -366,7 +367,7 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
                   {wordIndex > 0 && tokens[wordIndex] === 2 ? '<unk>' : word}
                 </button>
               ))}
-            </div>
+            </section>
             <div className="mt-2 flex items-center justify-between gap-2 text-xs">
               <button type="button" disabled={index === 0} onClick={() => setSelectedStep(index - 1)}
                 className="rounded border border-gray-300 px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40 dark:border-gray-600">Previous token</button>
@@ -379,14 +380,14 @@ function Workspace({ settings, corpus, prompt, setPrompt, modelKey }: {
           <p className="text-xs text-gray-600 dark:text-gray-300">The same cell processes each token in order. Select a different unit to inspect its own memory.</p>
         </section>
 
-        <section id="lstm-prediction-panel" aria-labelledby="lstm-prediction-title" tabIndex={0}
+        <section id="lstm-prediction-panel" aria-labelledby="lstm-prediction-title"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-12 ${panel === 'prediction' ? 'block' : 'hidden'} xl:block`}>
           <div className="flex items-center justify-between gap-2">
             <h2 id="lstm-prediction-title" className="text-base font-bold">Next token</h2>
             <span className="text-xs text-gray-500 dark:text-gray-400">After step {index}</span>
           </div>
           <p className="text-xs text-gray-600 dark:text-gray-300">Model probabilities for the selected prefix. Several next words may be valid.</p>
-          {observedNext && <p className="text-xs text-gray-600 dark:text-gray-300">Observed next word: <strong>{observedNext}</strong>{index === visibleWords.length && exampleTarget ? ` (${exampleTarget.split === 'test' ? 'held-out' : 'training'} example)` : ''}</p>}
+          {observedNext && <p className="text-xs text-gray-600 dark:text-gray-300">Observed next word: <strong>{observedNext}</strong>{index === visibleWords.length && exampleTarget ? ` (${exampleSplitLabel} example)` : ''}</p>}
           <ol className="space-y-2" aria-label="Top next-token predictions">
             {predictions.map(({ wordIndex, probability }) => (
               <li key={wordIndex}>
@@ -426,7 +427,7 @@ export function LSTMPlayground() {
         <p className="mb-2 hidden text-sm text-gray-600 dark:text-gray-300 sm:block [@media(max-height:500px)]:hidden">Train a small text model and inspect how its memory changes with each word.</p>
         {settings.isReady
           ? <Workspace modelKey={modelKey} settings={settings} corpus={corpus} prompt={prompt} setPrompt={setPrompt} />
-          : <p role="status" className="text-sm text-gray-600 dark:text-gray-300">Preparing the text model...</p>}
+          : <output className="block text-sm text-gray-600 dark:text-gray-300">Preparing the text model...</output>}
         <div className="fixed bottom-0 right-4 z-50 w-96 max-w-[calc(100vw-2rem)]">
           <div className={`${cardClass} rounded-b-none shadow-2xl`}>
             <button type="button" aria-label="Toggle related algorithms" aria-expanded={relatedOpen} aria-controls="lstm-related-algorithms"

@@ -84,6 +84,19 @@ export interface NeuralNetworkSnapshot {
   state: NeuralNetworkState
 }
 
+/** Cross-entropy for one point, computed from the logit so it stays accurate when sigmoid saturates. */
+function logisticLoss(label: number, logit: number): number {
+  return Math.max(label === 1 ? -logit : logit, 0) + Math.log1p(Math.exp(-Math.abs(logit)))
+}
+
+interface EpochEvaluation {
+  predictions: number[]
+  probabilities: number[]
+  loss: number
+  accuracy: number
+  testEval: { loss: number; accuracy: number } | null
+}
+
 export class NeuralNetworkEngine {
   private config: NeuralNetworkConfig
   private weights: number[][][] = [] // [transition][neuronIndex][inputIndex]
@@ -93,7 +106,7 @@ export class NeuralNetworkEngine {
 
   constructor(config: NeuralNetworkConfig) {
     if (config.points.length === 0) throw new Error('Training data must not be empty.')
-    if (config.features && config.features.length === 0) {
+    if (config.features?.length === 0) {
       throw new Error('Select at least one input feature.')
     }
     if (config.batchSize !== undefined && (!Number.isInteger(config.batchSize) || config.batchSize < 1)) {
@@ -101,7 +114,7 @@ export class NeuralNetworkEngine {
     }
     for (const point of [...config.points, ...(config.testPoints ?? [])]) {
       if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.label)) {
-        throw new Error('Every data point must have finite coordinates and a target.')
+        throw new TypeError('Every data point must have finite coordinates and a target.')
       }
       if ((config.problem ?? 'classification') === 'classification' && point.label !== 0 && point.label !== 1) {
         throw new Error('Classification targets must be 0 or 1.')
@@ -124,6 +137,11 @@ export class NeuralNetworkEngine {
    * Small seeded LCG, same style as TSNEEngine's PCA-init RNG — deterministic,
    * reproducible across reset()/tests without a shared RNG module.
    */
+  /** Output layer activation: linear for regression, sigmoid for classification. */
+  private outputActivation(): ActivationFunction {
+    return this.config.problem === 'regression' ? 'linear' : 'sigmoid'
+  }
+
   private nextRandom(): number {
     this.rngState = Math.trunc(this.rngState * 1664525 + 1013904223) >>> 0
     return this.rngState / 0x100000000
@@ -145,7 +163,7 @@ export class NeuralNetworkEngine {
       const fanOut = layerSizes[l + 1]
       const isOutputTransition = l === layerSizes.length - 2
       const targetActivation = isOutputTransition
-        ? this.config.problem === 'regression' ? 'linear' : 'sigmoid'
+        ? this.outputActivation()
         : this.config.activation
       // He init for ReLU hidden layers (breaks symmetry, accounts for the "dead" negative half);
       // Xavier/Glorot otherwise, including the output layer.
@@ -210,7 +228,7 @@ export class NeuralNetworkEngine {
     for (let l = 0; l < numTransitions; l++) {
       const prevA = activations[l]
       const fn = l === numTransitions - 1
-        ? this.config.problem === 'regression' ? 'linear' : 'sigmoid'
+        ? this.outputActivation()
         : this.config.activation
       const w = this.weights[l]
       const b = this.biases[l]
@@ -262,10 +280,11 @@ export class NeuralNetworkEngine {
 
     for (const point of points) {
       const { activations, zs } = this.forwardPass(point.x, point.y)
-      const prob = activations[activations.length - 1][0]
+      const prob = activations.at(-1)?.[0] ?? 0
       probabilities.push(prob)
-      logits.push(zs[zs.length - 1][0])
-      predictions.push(this.config.problem === 'regression' ? prob : prob >= 0.5 ? 1 : 0)
+      logits.push(zs.at(-1)?.[0] ?? 0)
+      const classLabel = prob >= 0.5 ? 1 : 0
+      predictions.push(this.config.problem === 'regression' ? prob : classLabel)
     }
 
     return { predictions, probabilities, logits }
@@ -285,7 +304,7 @@ export class NeuralNetworkEngine {
       // Logit-space cross-entropy stays accurate when sigmoid rounds to 0 or 1.
       cost += this.config.problem === 'regression'
         ? 0.5 * (h - label) ** 2
-        : Math.max(label === 1 ? -logits[i] : logits[i], 0) + Math.log1p(Math.exp(-Math.abs(logits[i])))
+        : logisticLoss(label, logits[i])
     }
 
     return cost / m
@@ -312,60 +331,68 @@ export class NeuralNetworkEngine {
    * Compute average gradients for a batch without mutating the weights.
    */
   private computeGradients(points: DataPoint[] = this.config.points): { dW: number[][][]; dB: number[][] } {
-    const { regularization, regularizationRate } = this.config
-    const numTransitions = this.weights.length
-    const m = points.length
-
     const dW: number[][][] = this.weights.map((layer) => layer.map((row) => row.map(() => 0)))
     const dB: number[][] = this.biases.map((layer) => layer.map(() => 0))
 
     for (const point of points) {
-      const { activations, zs } = this.forwardPass(point.x, point.y)
-      const label = point.label ?? 0
+      this.accumulatePointGradients(point, dW, dB)
+    }
+    this.averageGradients(dW, dB, points.length)
+    return { dW, dB }
+  }
 
-      // Sigmoid + BCE and linear + half squared error both give output - target.
-      let delta: number[] = [activations[numTransitions][0] - label]
+  /** Backpropagate one point and add its gradients into dW and dB. */
+  private accumulatePointGradients(point: DataPoint, dW: number[][][], dB: number[][]): void {
+    const numTransitions = this.weights.length
+    const { activations, zs } = this.forwardPass(point.x, point.y)
+    const label = point.label ?? 0
 
-      for (let l = numTransitions - 1; l >= 0; l--) {
-        const prevA = activations[l]
-        const w = this.weights[l]
-
-        for (let j = 0; j < w.length; j++) {
-          for (let i = 0; i < prevA.length; i++) {
-            dW[l][j][i] += delta[j] * prevA[i]
-          }
-          dB[l][j] += delta[j]
+    // Sigmoid + BCE and linear + half squared error both give output - target.
+    let delta: number[] = [activations[numTransitions][0] - label]
+    for (let l = numTransitions - 1; l >= 0; l--) {
+      const prevA = activations[l]
+      const w = this.weights[l]
+      for (let j = 0; j < w.length; j++) {
+        for (let i = 0; i < prevA.length; i++) {
+          dW[l][j][i] += delta[j] * prevA[i]
         }
-
-        if (l > 0) {
-          const nextDelta: number[] = new Array(prevA.length).fill(0)
-          for (let i = 0; i < prevA.length; i++) {
-            let sum = 0
-            for (let j = 0; j < w.length; j++) {
-              sum += w[j][i] * delta[j]
-            }
-            nextDelta[i] = sum * this.activateDerivative(this.config.activation, zs[l][i], prevA[i])
-          }
-          delta = nextDelta
-        }
+        dB[l][j] += delta[j]
+      }
+      if (l > 0) {
+        delta = this.propagateDelta(w, delta, zs[l], prevA)
       }
     }
+  }
 
-    for (let l = 0; l < numTransitions; l++) {
+  private propagateDelta(w: number[][], delta: number[], z: number[], prevA: number[]): number[] {
+    const nextDelta: number[] = new Array(prevA.length).fill(0)
+    for (let i = 0; i < prevA.length; i++) {
+      let sum = 0
+      for (let j = 0; j < w.length; j++) {
+        sum += w[j][i] * delta[j]
+      }
+      nextDelta[i] = sum * this.activateDerivative(this.config.activation, z[i], prevA[i])
+    }
+    return nextDelta
+  }
+
+  /** Divide by the batch size and add the regularization term to the weight gradients. */
+  private averageGradients(dW: number[][][], dB: number[][], m: number): void {
+    for (let l = 0; l < this.weights.length; l++) {
       for (let j = 0; j < dW[l].length; j++) {
         for (let i = 0; i < dW[l][j].length; i++) {
-          dW[l][j][i] /= m
-          if (regularization === 'l2') {
-            dW[l][j][i] += regularizationRate * this.weights[l][j][i]
-          } else if (regularization === 'l1') {
-            dW[l][j][i] += regularizationRate * Math.sign(this.weights[l][j][i])
-          }
+          dW[l][j][i] = dW[l][j][i] / m + this.regularizationTerm(this.weights[l][j][i])
         }
         dB[l][j] /= m
       }
     }
+  }
 
-    return { dW, dB }
+  private regularizationTerm(weight: number): number {
+    const { regularization, regularizationRate } = this.config
+    if (regularization === 'l2') return regularizationRate * weight
+    if (regularization === 'l1') return regularizationRate * Math.sign(weight)
+    return 0
   }
 
   private initializeState(): NeuralNetworkState {
@@ -404,7 +431,7 @@ export class NeuralNetworkEngine {
       layers.push({
         neuronCount: layerSizes[l + 1],
         activation: isOutput
-          ? this.config.problem === 'regression' ? 'linear' : 'sigmoid'
+          ? this.outputActivation()
           : this.config.activation,
         weights: this.weights[l].map((row) => [...row]),
         biases: [...this.biases[l]],
@@ -425,56 +452,80 @@ export class NeuralNetworkEngine {
     const previousWeights = this.weights.map((layer) => layer.map((row) => [...row]))
     const previousBiases = this.biases.map((layer) => [...layer])
     const previousRngState = this.rngState
-    const fail = () => {
+    const evaluation = this.trainEpoch() ? this.evaluateCurrent() : null
+    if (!evaluation) {
       this.weights = previousWeights
       this.biases = previousBiases
       this.rngState = previousRngState
       this.state.stopReason = 'error'
       this.state.error = 'Training diverged. Try a lower learning rate or regularization rate.'
+      return
     }
+    this.commitEpoch(evaluation)
+  }
 
+  /** One pass over the (optionally shuffled) training set in mini-batches. Returns false if weights diverge. */
+  private trainEpoch(): boolean {
+    const batchSize = Math.min(this.config.batchSize ?? this.config.points.length, this.config.points.length)
+    const points = this.shuffledPoints(batchSize)
+    for (let start = 0; start < points.length; start += batchSize) {
+      const { dW, dB } = this.computeGradients(points.slice(start, start + batchSize))
+      if (!this.applyUpdate(dW, dB)) return false
+    }
+    return true
+  }
+
+  private shuffledPoints(batchSize: number): DataPoint[] {
     const points = [...this.config.points]
-    const batchSize = Math.min(this.config.batchSize ?? points.length, points.length)
     if (batchSize < points.length) {
       for (let i = points.length - 1; i > 0; i--) {
         const j = Math.floor(this.nextRandom() * (i + 1))
         ;[points[i], points[j]] = [points[j], points[i]]
       }
     }
+    return points
+  }
 
-    for (let start = 0; start < points.length; start += batchSize) {
-      const { dW, dB } = this.computeGradients(points.slice(start, start + batchSize))
-      for (let l = 0; l < this.weights.length; l++) {
-        for (let j = 0; j < this.weights[l].length; j++) {
-          for (let i = 0; i < this.weights[l][j].length; i++) {
-            const next = this.weights[l][j][i] - this.config.learningRate * dW[l][j][i]
-            if (!Number.isFinite(next)) return fail()
-            this.weights[l][j][i] = next
-          }
-          const nextBias = this.biases[l][j] - this.config.learningRate * dB[l][j]
-          if (!Number.isFinite(nextBias)) return fail()
-          this.biases[l][j] = nextBias
+  /** Gradient descent step; returns false if any new parameter is not finite. */
+  private applyUpdate(dW: number[][][], dB: number[][]): boolean {
+    for (let l = 0; l < this.weights.length; l++) {
+      for (let j = 0; j < this.weights[l].length; j++) {
+        for (let i = 0; i < this.weights[l][j].length; i++) {
+          const next = this.weights[l][j][i] - this.config.learningRate * dW[l][j][i]
+          if (!Number.isFinite(next)) return false
+          this.weights[l][j][i] = next
         }
+        const nextBias = this.biases[l][j] - this.config.learningRate * dB[l][j]
+        if (!Number.isFinite(nextBias)) return false
+        this.biases[l][j] = nextBias
       }
     }
+    return true
+  }
 
+  /** Metrics after an epoch; null if the loss is not finite. */
+  private evaluateCurrent(): EpochEvaluation | null {
     const { predictions, probabilities, logits } = this.predictForPoints(this.config.points)
-    const newLoss = this.calculateLossForPoints(this.config.points, probabilities, logits)
-    const newAccuracy = this.calculateAccuracyForPoints(this.config.points, predictions)
+    const loss = this.calculateLossForPoints(this.config.points, probabilities, logits)
+    const accuracy = this.calculateAccuracyForPoints(this.config.points, predictions)
     const testPoints = this.config.testPoints ?? []
     const testEval = testPoints.length > 0 ? this.evaluate(testPoints) : null
-    if (!Number.isFinite(newLoss) || (testEval && !Number.isFinite(testEval.loss))) return fail()
-    const lossDifference = Math.abs(this.state.loss - newLoss)
+    if (!Number.isFinite(loss) || (testEval && !Number.isFinite(testEval.loss))) return null
+    return { predictions, probabilities, loss, accuracy, testEval }
+  }
+
+  private commitEpoch({ predictions, probabilities, loss, accuracy, testEval }: EpochEvaluation): void {
+    const lossDifference = Math.abs(this.state.loss - loss)
 
     this.state.layers = this.buildLayerStates()
-    this.state.loss = newLoss
-    this.state.accuracy = newAccuracy
+    this.state.loss = loss
+    this.state.accuracy = accuracy
     this.state.testLoss = testEval?.loss ?? null
     this.state.testAccuracy = testEval?.accuracy ?? null
     this.state.predictions = predictions
     this.state.probabilities = probabilities
-    this.state.lossHistory.push(newLoss)
-    this.state.accuracyHistory.push(newAccuracy)
+    this.state.lossHistory.push(loss)
+    this.state.accuracyHistory.push(accuracy)
     this.state.testLossHistory.push(testEval?.loss ?? null)
     this.state.epoch++
 

@@ -434,3 +434,43 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Native meters used for LSTM gate values: neutral track, blue or orange fill. */
+.gate-meter {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+.gate-meter::-webkit-meter-bar {
+  background: #e5e7eb;
+  border-radius: 0.25rem;
+}
+.dark .gate-meter::-webkit-meter-bar {
+  background: #374151;
+}
+.gate-meter::-webkit-meter-optimum-value,
+.gate-meter::-webkit-meter-suboptimum-value,
+.gate-meter::-webkit-meter-even-less-good-value {
+  background: #2563eb;
+  border-radius: 0.25rem;
+}
+.gate-meter.gate-meter-candidate::-webkit-meter-optimum-value {
+  background: #f97316;
+}
+.gate-meter::-moz-meter-bar {
+  background: #2563eb;
+}
+.gate-meter.gate-meter-candidate::-moz-meter-bar {
+  background: #f97316;
+}
+.gate-meter {
+  background: #e5e7eb;
+}
+.dark .gate-meter {
+  background: #374151;
+}

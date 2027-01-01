@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { FaFastForward, FaPause, FaPlay, FaRedo, FaStepForward } from 'react-icons/fa'
+import { FaFastForward, FaRedo, FaStepForward } from 'react-icons/fa'
 import { PlaygroundHeader } from '@/components/PlaygroundHeader'
 import { RelatedAlgorithms } from '@/components/RelatedAlgorithms'
 import { TheoryModal } from '@/components/TheoryModal'
@@ -27,6 +27,7 @@ import { ImagePixelGrid, PixelThumbnail } from '../visualizers/ImagePixelGrid'
 import { PixelDrawPad, type PadTool } from '../visualizers/PixelDrawPad'
 import { divergingColor } from '../visualizers/neuralNetworkVisualizer'
 import type { CNNWorkerRequest, CNNWorkerResponse } from '../workers/cnnWorker'
+import { PlayPauseButton } from './PlayPauseButton'
 
 const MAX_EPOCHS = 200
 const SCAN_INTERVAL_MS = 400
@@ -295,13 +296,7 @@ function Workspace({ settings, dataset, modelKey }: Readonly<{
       <div className={`${cardClass} mb-2 shrink-0 p-2`} data-tour="playground-controls">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1">
-            <Tooltip text={busy ? 'Pause training' : 'Play'}>
-              <button type="button" aria-label={busy ? 'Pause training' : 'Play'} onClick={() => busy ? stop() : start('play')}
-                disabled={!busy && state.epoch >= MAX_EPOCHS}
-                className="flex h-8 w-8 items-center justify-center rounded bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40">
-                {busy ? <FaPause size={12} /> : <FaPlay size={12} />}
-              </button>
-            </Tooltip>
+            <PlayPauseButton running={busy} disabled={!busy && state.epoch >= MAX_EPOCHS} onPlay={() => start('play')} onPause={stop} />
             <Tooltip text="Step one epoch"><button type="button" aria-label="Step one epoch" onClick={() => start('step')} disabled={busy || state.epoch >= MAX_EPOCHS} className={iconButtonClass}><FaStepForward size={12} /></button></Tooltip>
             <Tooltip text="Run to epoch limit"><button type="button" aria-label="Run to epoch limit" onClick={() => start('run')} disabled={busy || state.epoch >= MAX_EPOCHS} className={iconButtonClass}><FaFastForward size={12} /></button></Tooltip>
             <Tooltip text="Reset CNN"><button type="button" aria-label="Reset CNN" onClick={reset} className={iconButtonClass}><FaRedo size={12} /></button></Tooltip>
@@ -428,13 +423,8 @@ function Workspace({ settings, dataset, modelKey }: Readonly<{
           </div>
           <fieldset className="m-0 min-w-0 border-0 p-0 space-y-1 text-xs" aria-label="Window position">
             <div className="flex items-center gap-2">
-              <Tooltip text={playing ? 'Pause window' : 'Play window'}>
-                <button type="button" aria-label={playing ? 'Pause window' : 'Play window'} aria-pressed={playing}
-                  onClick={() => setPlaying(!playing)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
-                  {playing ? <FaPause size={11} /> : <FaPlay size={11} />}
-                </button>
-              </Tooltip>
+              <PlayPauseButton running={playing} idleLabel="Play window" runningLabel="Pause window"
+                onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
               <input id="cnn-window" type="range" aria-label="Window position" min={0} max={geo.windows - 1} step={1} value={position}
                 aria-valuetext={`Window ${position + 1} of ${geo.windows}: row ${row + 1}, column ${column + 1}`}
                 onChange={(event) => { setPlaying(false); setWindowPosition(Number(event.target.value)) }}

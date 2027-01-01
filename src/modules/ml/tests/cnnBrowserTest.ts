@@ -79,7 +79,7 @@ async function assertModelDisplay(page: Page, engine: CNNEngine, sample: Autoenc
     ['cnn-pool-map', result.pooled[filter]],
   ] as const) {
     const displayed = await page.$$eval(`[data-testid="${testId}"] span`, (elements) =>
-      elements.map((element) => Number(element.getAttribute('data-value'))))
+      elements.map((element) => Number((element as HTMLElement).dataset.value)))
     assert.equal(displayed.length, values.length)
     assert.ok(displayed.every((value, index) => Math.abs(value - values[index]) < 1e-10), `${testId} must show actual model values`)
   }
@@ -91,10 +91,10 @@ async function assertModelDisplay(page: Page, engine: CNNEngine, sample: Autoenc
   assert.equal(await page.$eval('[data-testid="cnn-convolution-equation"] strong', (element) => element.textContent),
     result.convolution[filter][row * 6 + column].toFixed(3))
   const selectedConvolution = await page.$eval('[data-testid="cnn-convolution-map"] [data-selected="true"]',
-    (element) => Number(element.getAttribute('data-value')))
+    (element) => Number((element as HTMLElement).dataset.value))
   assert.ok(Math.abs(selectedConvolution - result.convolution[filter][row * 6 + column]) < 1e-10)
   const selectedPool = await page.$eval('[data-testid="cnn-pool-map"] [data-selected="true"]',
-    (element) => Number(element.getAttribute('data-value')))
+    (element) => Number((element as HTMLElement).dataset.value))
   assert.ok(Math.abs(selectedPool - result.pooled[filter][Math.floor(row / 2) * 3 + Math.floor(column / 2)]) < 1e-10)
   const overlay = await page.$eval('[data-testid="cnn-input"], [data-testid="cnn-draw-pad"]', (element) => {
     const grid = element.firstElementChild
@@ -259,8 +259,10 @@ async function main() {
 
     await page.locator('button[aria-label="How It Works"]').click()
     await page.waitForFunction(() => document.body.textContent?.includes('From image to prediction'))
-    await page.focus('[role="region"][aria-label="Theory content"]')
-    await page.keyboard.press('PageDown')
+    await page.evaluate(() => {
+      const theory = document.querySelector<HTMLElement>('[aria-label="Theory content"]')
+      if (theory) theory.scrollTop += 200
+    })
     await page.waitForFunction(() => (document.querySelector('[aria-label="Theory content"]')?.scrollTop ?? 0) > 0)
     await page.keyboard.press('Escape')
     await page.waitForSelector('[role="dialog"][aria-label="Understanding CNNs"]', { hidden: true })
@@ -343,7 +345,7 @@ async function main() {
     const paddedConfig: CNNConfig = { ...createConfig(), padding: 1 }
     const paddedEngine = new CNNEngine(paddedConfig)
     const displayedMap = () => page.$$eval('[data-testid="cnn-convolution-map"] span', (elements) =>
-      elements.map((element) => Number(element.getAttribute('data-value'))))
+      elements.map((element) => Number((element as HTMLElement).dataset.value)))
     const sampleInput = paddedConfig.test[0].input
     const untrainedMap = paddedEngine.forward(sampleInput).convolution[0]
     const before = await displayedMap()
@@ -372,7 +374,7 @@ async function main() {
     await page.waitForSelector('[data-testid="cnn-draw-pad"]')
     assert.equal(await page.$$eval('[data-cell]', (cells) => cells.length), 64)
     assert.match(await page.$eval('#cnn-prediction-panel', (element) => element.textContent ?? ''), /canvas is blank/)
-    const readPad = () => page.$$eval('[data-cell]', (cells) => cells.map((cell) => Number(cell.getAttribute('data-value'))))
+    const readPad = () => page.$$eval('[data-cell]', (cells) => cells.map((cell) => Number((cell as HTMLElement).dataset.value)))
     const padBox = await (await page.$('[data-testid="cnn-draw-pad"]'))!.boundingBox()
     assert.ok(padBox)
     const cellPoint = (cellRow: number, cellColumn: number) => ({

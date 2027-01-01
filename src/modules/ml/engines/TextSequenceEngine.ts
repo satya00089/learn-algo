@@ -223,53 +223,78 @@ export class TextSequenceEngine {
   }
 
   private accumulateGradients(sequence: number[], gradients: SequenceParameters): number {
-    const h = this.config.hiddenSize
     const frames = this.forward(sequence.slice(0, -1))
-    let nextHidden = zeros(h)
-    let nextCell = zeros(h)
+    let nextHidden = zeros(this.config.hiddenSize)
+    let nextCell = zeros(this.config.hiddenSize)
     for (let t = frames.length - 1; t >= 0; t--) {
       const frame = frames[t]
       const outputGradient = [...frame.probabilities]
       outputGradient[sequence[t + 1]] -= 1
-      const hiddenGradient = [...nextHidden]
-      for (let row = 1; row < this.config.vocabulary.length; row++) {
-        const delta = outputGradient[row]
-        gradients.outputBias[row] += delta
-        for (let k = 0; k < h; k++) {
-          gradients.output[row][k] += delta * frame.hidden[k]
-          hiddenGradient[k] += delta * this.parameters.output[row][k]
-        }
-      }
-      const preactivationGradient = zeros(this.parameters.recurrent.length)
-      const previousCellGradient = zeros(h)
-      for (let k = 0; k < h; k++) {
-        if (this.config.model === 'lstm') {
-          const tanhCell = Math.tanh(frame.cell[k])
-          const cellGradient = nextCell[k] + hiddenGradient[k] * frame.outputGate[k] * (1 - tanhCell * tanhCell)
-          preactivationGradient[k] = cellGradient * frame.previousCell[k] * frame.forget[k] * (1 - frame.forget[k])
-          preactivationGradient[h + k] = cellGradient * frame.candidate[k] * frame.input[k] * (1 - frame.input[k])
-          preactivationGradient[2 * h + k] = cellGradient * frame.input[k] * (1 - frame.candidate[k] ** 2)
-          preactivationGradient[3 * h + k] = hiddenGradient[k] * tanhCell * frame.outputGate[k] * (1 - frame.outputGate[k])
-          previousCellGradient[k] = cellGradient * frame.forget[k]
-        } else {
-          preactivationGradient[k] = hiddenGradient[k] * (1 - frame.hidden[k] ** 2)
-        }
-      }
-      const previousHiddenGradient = zeros(h)
-      for (let row = 0; row < preactivationGradient.length; row++) {
-        const delta = preactivationGradient[row]
-        gradients.recurrentBias[row] += delta
-        for (let k = 0; k < h; k++) {
-          gradients.recurrent[row][k] += delta * this.parameters.embedding[frame.token][k]
-          gradients.recurrent[row][h + k] += delta * frame.previousHidden[k]
-          gradients.embedding[frame.token][k] += delta * this.parameters.recurrent[row][k]
-          previousHiddenGradient[k] += delta * this.parameters.recurrent[row][h + k]
-        }
-      }
-      nextHidden = previousHiddenGradient
+      const hiddenGradient = this.accumulateOutputGradients(frame, outputGradient, nextHidden, gradients)
+      const { preactivationGradient, previousCellGradient } = this.cellGradients(frame, hiddenGradient, nextCell)
+      nextHidden = this.accumulateRecurrentGradients(frame, preactivationGradient, gradients)
       nextCell = previousCellGradient
     }
     return frames.length
+  }
+
+  /** Output projection backprop; returns the gradient reaching this step's hidden state. */
+  private accumulateOutputGradients(
+    frame: SequenceFrame, outputGradient: number[], nextHidden: number[], gradients: SequenceParameters,
+  ): number[] {
+    const h = this.config.hiddenSize
+    const hiddenGradient = [...nextHidden]
+    for (let row = 1; row < this.config.vocabulary.length; row++) {
+      const delta = outputGradient[row]
+      gradients.outputBias[row] += delta
+      for (let k = 0; k < h; k++) {
+        gradients.output[row][k] += delta * frame.hidden[k]
+        hiddenGradient[k] += delta * this.parameters.output[row][k]
+      }
+    }
+    return hiddenGradient
+  }
+
+  /** Gate (LSTM) or tanh (RNN) preactivation gradients, plus the cell-state gradient for the previous step. */
+  private cellGradients(
+    frame: SequenceFrame, hiddenGradient: number[], nextCell: number[],
+  ): { preactivationGradient: number[]; previousCellGradient: number[] } {
+    const h = this.config.hiddenSize
+    const preactivationGradient = zeros(this.parameters.recurrent.length)
+    const previousCellGradient = zeros(h)
+    for (let k = 0; k < h; k++) {
+      if (this.config.model === 'lstm') {
+        const tanhCell = Math.tanh(frame.cell[k])
+        const cellGradient = nextCell[k] + hiddenGradient[k] * frame.outputGate[k] * (1 - tanhCell * tanhCell)
+        preactivationGradient[k] = cellGradient * frame.previousCell[k] * frame.forget[k] * (1 - frame.forget[k])
+        preactivationGradient[h + k] = cellGradient * frame.candidate[k] * frame.input[k] * (1 - frame.input[k])
+        preactivationGradient[2 * h + k] = cellGradient * frame.input[k] * (1 - frame.candidate[k] ** 2)
+        preactivationGradient[3 * h + k] = hiddenGradient[k] * tanhCell * frame.outputGate[k] * (1 - frame.outputGate[k])
+        previousCellGradient[k] = cellGradient * frame.forget[k]
+      } else {
+        preactivationGradient[k] = hiddenGradient[k] * (1 - frame.hidden[k] ** 2)
+      }
+    }
+    return { preactivationGradient, previousCellGradient }
+  }
+
+  /** Recurrent and embedding gradients for one step; returns the gradient on the previous hidden state. */
+  private accumulateRecurrentGradients(
+    frame: SequenceFrame, preactivationGradient: number[], gradients: SequenceParameters,
+  ): number[] {
+    const h = this.config.hiddenSize
+    const previousHiddenGradient = zeros(h)
+    for (let row = 0; row < preactivationGradient.length; row++) {
+      const delta = preactivationGradient[row]
+      gradients.recurrentBias[row] += delta
+      for (let k = 0; k < h; k++) {
+        gradients.recurrent[row][k] += delta * this.parameters.embedding[frame.token][k]
+        gradients.recurrent[row][h + k] += delta * frame.previousHidden[k]
+        gradients.embedding[frame.token][k] += delta * this.parameters.recurrent[row][k]
+        previousHiddenGradient[k] += delta * this.parameters.recurrent[row][h + k]
+      }
+    }
+    return previousHiddenGradient
   }
 
   private applyGradients(gradients: SequenceParameters, targets: number): void {

@@ -45,7 +45,7 @@ test('backpropagation agrees with finite differences in every layer', () => {
   const sample = dataset.train[0]
   const snapshot = engine.createSnapshot()
   const analytical = engine._debugGradients(sample)
-  const activePixel = sample.input.findIndex((value) => value === 1)
+  const activePixel = sample.input.indexOf(1)
   assert.ok(activePixel >= 0)
   const positions = [[0, 0, activePixel], [1, 0, 0], [2, 0, 0], [3, 0, 0]]
   for (const [layer, neuron, input] of positions) {

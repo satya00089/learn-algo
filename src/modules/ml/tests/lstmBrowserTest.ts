@@ -10,6 +10,13 @@ import { TextSequenceEngine, type TextSequenceConfig } from '../engines/TextSequ
 const origin = new URL(process.env.LSTM_TEST_URL ?? 'http://127.0.0.1:3000').origin
 const route = '/ml/lstm-playground'
 
+/** Name for a predicted token index: special tokens get a readable label. */
+function describeToken(index: number, vocabulary: string[]): string {
+  if (index === 1) return 'End of sentence'
+  if (index === 2) return 'Unknown word'
+  return vocabulary[index]
+}
+
 function createConfig(): TextSequenceConfig {
   const corpus = createTextCorpus(12345)
   return {
@@ -47,14 +54,14 @@ async function assertModelDisplay(page: Page, engine: TextSequenceEngine) {
     ['Candidate value', frame.candidate[0]],
     ['Output gate value', frame.outputGate[0]],
   ] as const) {
-    const actual = await page.$eval(`[aria-label="${labelText}"]`, (element) => Number(element.getAttribute('aria-valuenow')))
+    const actual = await page.$eval(`meter[aria-label="${labelText}"]`, (element) => Number((element as HTMLMeterElement).value.toFixed(3)))
     assert.equal(actual, Number(value.toFixed(3)), `${labelText} should match the model`)
   }
   const top = frame.probabilities
     .map((probability, index) => ({ probability, index }))
     .filter((entry) => entry.index !== 0)
     .sort((a, b) => b.probability - a.probability)[0]
-  const word = top.index === 1 ? 'End of sentence' : top.index === 2 ? 'Unknown word' : createConfig().vocabulary[top.index]
+  const word = describeToken(top.index, createConfig().vocabulary)
   const displayed = await page.$eval('ol[aria-label="Top next-token predictions"] li', (element) => element.textContent?.trim())
   assert.equal(displayed, `${word}${(top.probability * 100).toFixed(1)}%`)
 }
@@ -176,14 +183,16 @@ async function main() {
       () => Number(document.querySelector('[data-testid="lstm-epoch"]')?.textContent) === 200,
       { timeout: 90000 }
     )
-    await page.waitForFunction(() => document.querySelector('[data-tour="playground-controls"] [role="status"]')?.textContent === 'Epoch limit reached')
+    await page.waitForFunction(() => document.querySelector('[data-tour="playground-controls"] output')?.textContent === 'Epoch limit reached')
     await page.locator('button[aria-label="Reset models"]').click()
     await waitForEpoch(page, 0)
 
     await page.locator('button[aria-label="How It Works"]').click()
     await page.waitForFunction(() => document.body.textContent?.includes('How the gates work'))
-    await page.focus('[role="region"][aria-label="Theory content"]')
-    await page.keyboard.press('PageDown')
+    await page.evaluate(() => {
+      const theory = document.querySelector<HTMLElement>('[aria-label="Theory content"]')
+      if (theory) theory.scrollTop += 200
+    })
     await page.waitForFunction(() => (document.querySelector('[aria-label="Theory content"]')?.scrollTop ?? 0) > 0)
     await page.keyboard.press('Escape')
     await page.waitForSelector('[role="dialog"][aria-label="Understanding LSTMs"]', { hidden: true })

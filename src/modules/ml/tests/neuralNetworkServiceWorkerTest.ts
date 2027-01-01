@@ -23,21 +23,20 @@ async function main() {
   const cacheKey = (request: TestRequest | string) =>
     typeof request === 'string' ? new URL(request, origin).href : request.url
   const cache = {
-    match: async (request: TestRequest | string) => cached.get(cacheKey(request))?.clone(),
-    put: async (request: TestRequest, response: Response) => { cached.set(cacheKey(request), response) },
+    match: (request: TestRequest | string) => Promise.resolve(cached.get(cacheKey(request))?.clone()),
+    put: (request: TestRequest, response: Response) => { cached.set(cacheKey(request), response); return Promise.resolve() },
   }
   const caches = {
     match: cache.match,
-    open: async () => cache,
+    open: () => Promise.resolve(cache),
   }
   const self = {
     location: { origin },
     addEventListener: (name: string, handler: (event: TestFetchEvent) => void) => handlers.set(name, handler),
   }
-  const fetch = async () => {
-    if (!online) throw new TypeError('Offline')
-    return new Response('network', { status: 200 })
-  }
+  const fetch = () => online
+    ? Promise.resolve(new Response('network', { status: 200 }))
+    : Promise.reject(new TypeError('Offline'))
   runInNewContext(readFileSync(join(process.cwd(), 'public', 'sw.js'), 'utf8'), {
     self, caches, fetch, URL, Response, Headers, console,
   })

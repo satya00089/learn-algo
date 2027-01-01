@@ -90,6 +90,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   Unknown: '#9ca3af',
 }
 
+const GEOMETRY_ARGS: Partial<Record<'movie' | 'country' | 'cloud', [number, number]>> = { movie: [0.8, 1.2], country: [1.1, 0.7] }
+
 const countryTextureCache = new Map<string, THREE.Texture>()
 const cloudTextureCache = new Map<string, THREE.Texture>()
 
@@ -230,7 +232,7 @@ function TSNESpriteBillboard({
     meshRef.current.scale.lerp(new THREE.Vector3(target, target, target), 0.15)
   })
 
-  const geometryArgs: [number, number] = kind === 'movie' ? [0.8, 1.2] : kind === 'country' ? [1.1, 0.7] : [0.8, 0.8]
+  const geometryArgs: [number, number] = GEOMETRY_ARGS[kind] ?? [0.8, 0.8]
 
   return (
     <mesh

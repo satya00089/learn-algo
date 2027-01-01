@@ -10,7 +10,11 @@ const rateCodec: QueryCodec<number> = {
 }
 
 const paddingCodec: QueryCodec<CNNPadding> = {
-  parse: (raw) => raw === '0' ? 0 : raw === '1' ? 1 : undefined,
+  parse: (raw) => {
+    if (raw === '0') return 0
+    if (raw === '1') return 1
+    return undefined
+  },
   serialize: String,
 }
 

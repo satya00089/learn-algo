@@ -1,7 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { FaFastForward, FaPause, FaPlay, FaRedo, FaStepForward } from 'react-icons/fa'
+import { FaFastForward, FaRedo, FaStepForward } from 'react-icons/fa'
 import { PlaygroundHeader } from '@/components/PlaygroundHeader'
 import { RelatedAlgorithms } from '@/components/RelatedAlgorithms'
 import { TheoryModal } from '@/components/TheoryModal'
@@ -21,6 +21,7 @@ import {
 import { AUTOENCODER_RATES, useAutoencoderPlayground } from '../hooks/useAutoencoderPlayground'
 import { ImagePixelGrid } from '../visualizers/ImagePixelGrid'
 import type { AutoencoderWorkerRequest, AutoencoderWorkerResponse } from '../workers/autoencoderWorker'
+import { PlayPauseButton } from './PlayPauseButton'
 
 const MAX_EPOCHS = 500
 const cardClass = 'rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800'
@@ -31,14 +32,22 @@ const iconButtonClass = 'inline-flex h-8 w-8 items-center justify-center rounded
 
 type Settings = ReturnType<typeof useAutoencoderPlayground>
 type Panel = 'data' | 'code' | 'output'
+const PANEL_LABELS: Record<Panel, string> = { data: 'Data', code: 'Bottleneck', output: 'Output' }
 
-function LatentPlot({ engine, dataset, selected, encoded, edited }: {
+function trainingStatus(busy: boolean, epoch: number): string {
+  if (busy) return 'Training'
+  if (epoch === 0) return 'Untrained'
+  if (epoch >= MAX_EPOCHS) return 'Epoch limit reached'
+  return 'Paused'
+}
+
+function LatentPlot({ engine, dataset, selected, encoded, edited }: Readonly<{
   engine: AutoencoderEngine
   dataset: AutoencoderDataset
   selected: AutoencoderSample
   encoded: number[]
   edited: number[] | null
-}) {
+}>) {
   const points = [...dataset.train, ...dataset.test].map((sample) => ({
     sample,
     code: sample.id === selected.id ? encoded : engine.encode(sample.input),
@@ -71,7 +80,7 @@ function LatentPlot({ engine, dataset, selected, encoded, edited }: {
   )
 }
 
-function LossChart({ state }: { state: AutoencoderState }) {
+function LossChart({ state }: Readonly<{ state: AutoencoderState }>) {
   const max = Math.max(0.001, ...state.trainHistory, ...state.testHistory)
   const points = (values: number[]) => values.map((value, index) => {
     const x = 8 + index / Math.max(1, values.length - 1) * 284
@@ -104,11 +113,11 @@ function LossChart({ state }: { state: AutoencoderState }) {
   )
 }
 
-function Workspace({ settings, dataset, modelKey }: {
+function Workspace({ settings, dataset, modelKey }: Readonly<{
   settings: Settings
   dataset: AutoencoderDataset
   modelKey: string
-}) {
+}>) {
   const config = useMemo<AutoencoderConfig>(() => ({
     train: dataset.train,
     test: dataset.test,
@@ -197,22 +206,16 @@ function Workspace({ settings, dataset, modelKey }: {
       <div className={`${cardClass} mb-2 shrink-0 p-2`} data-tour="playground-controls">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1">
-            <Tooltip text={busy ? 'Pause training' : 'Play'}>
-              <button type="button" aria-label={busy ? 'Pause training' : 'Play'} onClick={() => busy ? stop() : start('play')}
-                disabled={!busy && state.epoch >= MAX_EPOCHS}
-                className="flex h-8 w-8 items-center justify-center rounded bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40">
-                {busy ? <FaPause size={12} /> : <FaPlay size={12} />}
-              </button>
-            </Tooltip>
+            <PlayPauseButton running={busy} disabled={!busy && state.epoch >= MAX_EPOCHS} onPlay={() => start('play')} onPause={stop} />
             <Tooltip text="Step one epoch"><button type="button" aria-label="Step one epoch" onClick={() => start('step')} disabled={busy || state.epoch >= MAX_EPOCHS} className={iconButtonClass}><FaStepForward size={12} /></button></Tooltip>
             <Tooltip text="Run to epoch limit"><button type="button" aria-label="Run to epoch limit" onClick={() => start('run')} disabled={busy || state.epoch >= MAX_EPOCHS} className={iconButtonClass}><FaFastForward size={12} /></button></Tooltip>
             <Tooltip text="Reset autoencoder"><button type="button" aria-label="Reset autoencoder" onClick={reset} className={iconButtonClass}><FaRedo size={12} /></button></Tooltip>
           </div>
           <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
           <div className="text-sm"><span className="text-xs text-gray-500 dark:text-gray-400">Epoch </span><strong data-testid="autoencoder-epoch">{state.epoch}</strong><span className="text-xs text-gray-500 dark:text-gray-400"> / {MAX_EPOCHS}</span></div>
-          <span role="status" className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-            {busy ? 'Training' : state.epoch === 0 ? 'Untrained' : state.epoch >= MAX_EPOCHS ? 'Epoch limit reached' : 'Paused'}
-          </span>
+          <output className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+            {trainingStatus(busy, state.epoch)}
+          </output>
           <span className="text-xs text-gray-500 dark:text-gray-400">Train the model to reconstruct clean shapes from noisy pixels.</span>
         </div>
         {error && <p role="alert" className="mt-2 rounded bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p>}
@@ -223,13 +226,13 @@ function Workspace({ settings, dataset, modelKey }: {
           <button key={name} type="button" aria-controls={`autoencoder-${name}-panel`} aria-pressed={panel === name}
             onClick={() => setPanel(name)}
             className={`flex-1 rounded px-2 py-1.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${panel === name ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200'}`}>
-            {name === 'data' ? 'Data' : name === 'code' ? 'Bottleneck' : 'Output'}
+            {PANEL_LABELS[name]}
           </button>
         ))}
       </nav>
 
       <main className="mb-8 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 overflow-hidden xl:mb-0 xl:grid-cols-[minmax(220px,265px)_minmax(0,1fr)_minmax(280px,350px)]">
-        <section id="autoencoder-data-panel" aria-labelledby="autoencoder-data-title" data-tour="playground-parameters" tabIndex={0}
+        <section id="autoencoder-data-panel" aria-labelledby="autoencoder-data-title" data-tour="playground-parameters"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-3 ${panel === 'data' ? 'block' : 'hidden'} xl:block`}>
           <h2 id="autoencoder-data-title" className="text-base font-bold">Data &amp; settings</h2>
           <label htmlFor="autoencoder-sample" className="block text-xs font-semibold">Selected image</label>
@@ -274,7 +277,7 @@ function Workspace({ settings, dataset, modelKey }: {
           <p className="text-[11px] text-gray-500 dark:text-gray-400">Settings reset training. Shared links include settings and seed, not trained weights or code edits.</p>
         </section>
 
-        <section id="autoencoder-code-panel" aria-labelledby="autoencoder-code-title" tabIndex={0}
+        <section id="autoencoder-code-panel" aria-labelledby="autoencoder-code-title"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-3 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-3 ${panel === 'code' ? 'block' : 'hidden'} xl:block`}>
           <div data-tour="playground-visualization">
             <h2 id="autoencoder-code-title" className="text-base font-bold">Inside the autoencoder</h2>
@@ -320,7 +323,7 @@ function Workspace({ settings, dataset, modelKey }: {
           <p className="text-xs text-gray-600 dark:text-gray-300">Each point is an image encoded by the current model. A two-dimensional view cannot show all dimensions when the code has more than two units.</p>
         </section>
 
-        <section id="autoencoder-output-panel" aria-labelledby="autoencoder-output-title" tabIndex={0}
+        <section id="autoencoder-output-panel" aria-labelledby="autoencoder-output-title"
           className={`${cardClass} ${scrollbarClass} min-h-0 space-y-2 overflow-y-auto p-3 pb-14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 xl:pb-12 ${panel === 'output' ? 'block' : 'hidden'} xl:block`}>
           <div className="flex items-center justify-between gap-2">
             <h2 id="autoencoder-output-title" className="text-base font-bold">Reconstruction</h2>
@@ -355,7 +358,7 @@ export function AutoencoderPlayground() {
         <p className="mb-2 hidden text-sm text-gray-600 dark:text-gray-300 sm:block [@media(max-height:500px)]:hidden">Compress noisy images into a small code and watch the decoder rebuild them.</p>
         {settings.isReady
           ? <Workspace modelKey={modelKey} settings={settings} dataset={dataset} />
-          : <p role="status" className="text-sm text-gray-600 dark:text-gray-300">Preparing the autoencoder...</p>}
+          : <output className="block text-sm text-gray-600 dark:text-gray-300">Preparing the autoencoder...</output>}
         <div className="fixed bottom-0 right-4 z-50 w-96 max-w-[calc(100vw-2rem)]">
           <div className={`${cardClass} rounded-b-none shadow-2xl`}>
             <button type="button" aria-label="Toggle related algorithms" aria-expanded={relatedOpen} aria-controls="autoencoder-related-algorithms"
